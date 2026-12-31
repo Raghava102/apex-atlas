@@ -64,7 +64,7 @@ export class World{
     this.scene=scene;this.t=track;this.land=land;this.th=land.th;this.season=track.season||seasons[0];this.photo=photo;this.g=new T.Group();scene.add(this.g);this.R=rng(seedOf(track.id));this.q=q;this.quality=q.detail;this.chunks=[];this.nightMats=[]
     this.n=land.n;this.isDeck=!!land.deck;this.lo=land.lo;for(const k of ['x0','z0','cell','nx','nz','h'])this[k]=land[k]
     this.u={time:{value:0},night:{value:0},snow:{value:this.season.snow},wind:{value:.6+this.season.rain*.9},wet:{value:this.season.id==='grishma'?0:max(this.season.wet,this.th.wet||0)},rain:{value:this.season.rain},mirror:{value:null},mirrorOn:{value:0},res:{value:new T.Vector2(1,1)}}
-    this.airU={value:new T.Color(.5,.55,.6)};this.road();this.barriers();if(!land.roam&&!track.closed)this.ends();this.ground();this.water();this.props();this.sky();this.falls();if(land.roam)this.places();this.decor=new Scenery(this);this.weather=new Weather(this.g,this.season,q,this.u)
+    this.airU={value:new T.Color(.5,.55,.6)};this.road();this.barriers();if(!land.roam&&!track.closed)this.ends();this.ground();this.water();this.props();this.sky();this.falls();if(land.roam)this.places();this.decor=new Scenery(this);this.secret();this.weather=new Weather(this.g,this.season,q,this.u)
   }
   height(x,z){return this.land.height(x,z)}
   // Trees and grass arrive when their models have loaded.
@@ -292,6 +292,12 @@ export class World{
   }
   // Light thrown up on walls from the street and from floodlights after dark.
   uplight(m,key){const u=this.u,old=m.onBeforeCompile;m.onBeforeCompile=(s,r)=>{old?.call(m,s,r);s.uniforms.uNight=u.night;s.vertexShader='varying float vUp;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvUp=uv.y;');s.fragmentShader='varying float vUp;uniform float uNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.46)*uNight*(.05+.3*exp(-vUp*2.6));')};m.customProgramCacheKey=()=>'up'+key}
+  // The gate at the map's edge, and the key it leads to.
+  secret(){
+    const g=this.land.gate,k=this.land.prize,halo=(c,s,x,y,z)=>{const v=canvas(64,64,q=>{const l=q.createRadialGradient(32,32,0,32,32,32);l.addColorStop(0,'rgba(255,255,255,.9)');l.addColorStop(.25,'rgba(255,255,255,.35)');l.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=l;q.fillRect(0,0,64,64)}),m=new T.Sprite(new T.SpriteMaterial({map:tex(v),color:c,blending:T.AdditiveBlending,depthWrite:false,transparent:true,fog:false}));m.scale.setScalar(s);m.position.set(x,y,z);this.g.add(m);return m}
+    if(g){const st=new T.MeshStandardMaterial({color:0x2a2c30,roughness:.9}),gl=new T.MeshBasicMaterial({color:0x9fd0ff,fog:false}),R=[];for(const s of [1,-1]){const X=g.x+cos(g.yaw)*s*5.2,Z=g.z-sin(g.yaw)*s*5.2,Y=this.height(X,Z);const p=new T.Mesh(new T.CylinderGeometry(.42,.75,6.4,5),st);p.position.set(X,Y+2.8,Z);p.rotation.set(0,s,s*.07);p.castShadow=true;const e=new T.Mesh(new T.BoxGeometry(.12,3.2,.12),gl);e.position.set(X-cos(g.yaw)*s*.6,Y+2.9,Z+sin(g.yaw)*s*.6);this.g.add(p,e);R.push(halo(0x7fb8ff,7,e.position.x,e.position.y,e.position.z))}this.lure=[R,gl]}
+    if(k){const m=new T.MeshStandardMaterial({color:0xffc23a,emissive:0xff9a1a,emissiveIntensity:1.6,metalness:.9,roughness:.2}),o=new T.Group(),A=(q,x,y,z)=>{const v=new T.Mesh(q,m);v.position.set(x,y,z);o.add(v)};A(new T.TorusGeometry(.42,.11,12,30),0,.95,0);A(new T.CylinderGeometry(.09,.09,1.5,12),0,-.2,0);A(new T.BoxGeometry(.42,.13,.1),.22,-.55,0);A(new T.BoxGeometry(.32,.13,.1),.18,-.82,0);A(new T.SphereGeometry(.13,12,8),0,.42,0);o.position.set(k.x,k.y+1.9,k.z);this.g.add(o);const l=new T.PointLight(0xffb040,260,90,1.6);l.position.set(k.x,k.y+2.4,k.z);this.g.add(l);this.key=[o,k.y+1.9,halo(0xffb84a,9,k.x,k.y+1.9,k.z)]}
+  }
   // Set the scene to a clock time in seconds.
   setTime(sec,force){
     const a=(sec/86400-.25)*2*PI,h=sin(a);if(!force&&this.last!==undefined&&abs(this.last-sec)<240)return false;this.last=sec
@@ -304,9 +310,11 @@ export class World{
     this.hemi.color.copy(u.top.value).lerp(u.hor.value,.55).lerp(C(0xffffff),.15);this.hemi.groundColor.copy(C(this.th.ground[0]).lerp(C(0x8a8478),.45)).multiplyScalar(mix(.25,.7,day));this.hemi.intensity=(mix(1.1,.95,day)+(1-min(1,this.season.sun))*1.5*day)+(this.isDeck?3.2*night:.4*night);this.sky0=this.hemi.intensity
     this.scene.fog.color.copy(u.hor.value).lerp(u.top.value,.16);if(this.isDeck)this.scene.fog.color.lerp(C(0x2a2530),night*.6);this.airU.value.copy(this.scene.fog.color).lerp(u.glow.value,.08*(1-night));this.night=night;this.u.night.value=smooth(.15,.75,night+dusk*.45);this.fallMat?.uniforms.light.value.setScalar(mix(.1,1,day))
     for(const [m,k] of this.nightMats)m.emissiveIntensity=k*smooth(.15,.7,night+dusk*.5);if(this.pool)this.pool.opacity=.2*smooth(.2,.8,night+dusk*.35);this.weather.light(mix(.09,1,day))
+    if(this.th.void){this.skyMesh.visible=false;this.scene.background=new T.Color(0);this.scene.fog.color.set(0);this.airU.value.set(0);this.sun.intensity=0;this.hemi.intensity=this.sky0=.05;for(const k of ['top','hor','glow'])u[k].value.set(0)}else this.scene.background=null
     return true
   }
   update(eye,focus,dt,vel){
+    if(this.key){const [o,y,h]=this.key,q=this.u.time.value;o.rotation.y=q*1.6;o.position.y=y+sin(q*1.9)*.16;h.scale.setScalar(8.5+sin(q*2.7)*1.2)}if(this.lure){const f=.55+.45*sin(this.u.time.value*7)*sin(this.u.time.value*2.3);for(const h of this.lure[0])h.material.opacity=f}
     this.skyU.time.value+=dt;this.u.time.value+=dt;this.weather.update(eye,dt,vel);this.flora?.update(eye);const s=this.sun,g=this.q.reach*2/s.shadow.mapSize.x*4;s.target.position.set(Math.round(focus.x/g)*g,focus.y,Math.round(focus.z/g)*g);s.position.copy(s.target.position).addScaledVector(this.dir,240)
     if((this.tick=(this.tick||0)+1)%8===1)for(const m of this.chunks){const [x,z,f,l=0]=m.userData.at,d=hypot(x-eye.x,z-eye.z);m.visible=f<0?d<-f:l<0?d<-l+40:l>0?d>=l+40&&d<f+200:d<f+200}
   }

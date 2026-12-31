@@ -26,6 +26,7 @@ TRIM=dict(
  zephyrion=dict(tail='bar',head='slim',wing='blade',grille=1,pipes=[.1,.2],deck='slats',haunch=.06,sidein=1),
  helix=dict(tail='claw',head='slash',wing='swan',pipes=[.0,.09],deck='louvre',haunch=.05,sidein=1,fendervent=1),
  sarrus=dict(tail='claw',head='slash',wing='swan',pipes=[],deck='louvre',haunch=.03,sidein=1,fin=1,livery=1),
+ noctis=dict(tail='bar',head='slash',wing='blade',pipes=[.0,.1],deck='slats',haunch=.075,sidein=1,crease=1),
  volta=dict(tail='bar',head='slim',wing='blade',pipes=[],deck='glass',haunch=.05))
 # Proportions and faces per car: shoulder sharpness, nose and tail bluntness
 # (length of the turn, squareness in plan and profile), front and rear layout.
@@ -42,6 +43,7 @@ SHAPE=dict(
  zephyrion=dict(sharp=.7,nose=(.10,3.0,4.2,.085),tail=(.075,3.6,5,.045),face='hyper',mesh=1),
  helix=dict(sharp=1,nose=(.07,4.0,4.2,.06),tail=(.055,4.8,5.5,.03),face='blade',mesh=1),
  sarrus=dict(sharp=.85,nose=(.06,4.2,3.8,.055),tail=(.045,5,5,.025),face='blade',mesh=1,belt=[[0,.30],[.07,.44],[.18,.62],[.32,.55],[.55,.60],[.78,.74],[.94,.70],[1,.62]]),
+ noctis=dict(sharp=1,nose=(.065,4.2,4.4,.05),tail=(.05,5,5.5,.03),face='blade',mesh=1,belt=[[0,.32],[.08,.47],[.22,.72],[.42,.70],[.70,.90],[.92,.90],[1,.80]]),
  volta=dict(sharp=.65,nose=(.095,3.2,4.0,.08),tail=(.07,3.8,5,.045),face='ev'))
 class Body:
     def __init__(s,c,st):

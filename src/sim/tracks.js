@@ -89,6 +89,10 @@ export const tracks=[
  len:4440,r:62,elev:[[0,12],[.1,4],[.25,10],[.45,22],[.6,30],[.8,20]],
  pts:[[0,0],[-18,-3],[-34,-5],[-43,-1],[-45,9],[-37,17],[-25,17],[-17,23],[-16,33],[-22,39],[-20,46],[-10,47],[2,41],[14,39],[22,45],[33,47],[42,41],[43,31],[35,26],[33,18],[40,11],[41,3],[33,-1],[18,1]]}
 ]
+// Reached only through the gate at the edge of a free-roam map.
+export const darkRoad={id:'umbra',name:'The Dark Road',place:'Beyond the edge of the map',lat:0,lon:0,type:'road',theme:'void',time:0,width:8.4,run:.8,barrier:'none',hidden:true,
+ surface:'Unknown',safety:'None',about:'No map shows it.',
+ segs:[S(170,0),L(60,60,1),S(90,1),R(95,45,2),S(120,-1),L(40,90,-2),R(120,38,0),S(140,2),L(150,34,1),S(90,0),R(70,60,-1),S(110,-2),L(55,80,0),S(190,0)]}
 export const trackById=id=>tracks.find(t=>t.id===id)||(live&&live.id===id?live:undefined)
 // The one route built from live map data, if any.
 let live=null

@@ -97,7 +97,7 @@ export class Session{
     if(this.mode==='endurance')this.pitwork(input,dt)
     c.step(this.pit?{hand:1}:input,dt)
     if(this.traffic){this.traffic.step(dt,c);this.bumpTraffic()}
-    if(this.land){for(const q of this.land.spots)if(!this.found.has(q.id)&&Math.hypot(q.x-c.x,q.z-c.z)<11){this.found.add(q.id);this.emit('found',{spot:q,count:this.found.size})}if(c.soak>2.2){c.soak=0;this.recover()}}
+    if(this.land){for(const q of this.land.spots)if(!this.found.has(q.id)&&Math.hypot(q.x-c.x,q.z-c.z)<11){this.found.add(q.id);this.emit('found',{spot:q,count:this.found.size})}{const g=this.land.gate,k=this.land.prize;if(g&&!this.net&&!this.gone&&Math.hypot(g.x-c.x,g.z-c.z)<9){this.gone=true;this.emit('gate',{})}if(k&&!this.gone&&Math.hypot(k.x-c.x,k.z-c.z)<5.5){this.gone=true;this.emit('key',{})}}if(c.soak>2.2){c.soak=0;this.recover()}}
     const others=[{s:c.s,n:c.n,u:c.u,d:this.d},...this.rivals]
     for(const r of this.rivals){
       const go=this.mode!=='drag'||this.time>r.react

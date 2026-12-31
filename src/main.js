@@ -7,8 +7,8 @@ import {Stage,cameras} from './gfx/stage.js'
 import {UI} from './ui/ui.js'
 import {Hud} from './ui/hud.js'
 import {fit} from './ui/maps.js'
-import {byId} from './sim/vehicles.js'
-import {trackById} from './sim/tracks.js'
+import {byId,secrets} from './sim/vehicles.js'
+import {trackById,darkRoad} from './sim/tracks.js'
 import {buildTrack} from './sim/track.js'
 import {Session} from './sim/session.js'
 import {TICK} from './sim/physics.js'
@@ -33,17 +33,17 @@ class App{
   assists(){const {abs,tcs,stability,auto}=this.store.d.settings;return {abs,tcs,stability,auto}}
   preview(){const d=this.store.d,v=byId(d.veh);this.stage.showVehicle(v,d.colors[v.id])}
   // Load a route and start. A room passes its own settings in `room`.
-  async play(room=null){
-    const d=this.store.d,real=!room&&this.ui.region==='Real roads'&&getLive(),def=room?trackById(room.set.track):real||trackById(d.track),v=byId(room?room.veh:d.veh),mode=room?room.set.mode:d.mode,season=seasonFor(def,room?room.set.season:d.season),id=this.run=(this.run||0)+1
+  async play(room=null,dark=false){
+    const d=this.store.d,real=!room&&!dark&&this.ui.region==='Real roads'&&getLive(),def=dark?darkRoad:room?trackById(room.set.track):real||trackById(d.track),v=byId(room?room.veh:d.veh),mode=dark?'free':room?room.set.mode:d.mode,season=dark?'clear':seasonFor(def,room?room.set.season:d.season),id=this.run=(this.run||0)+1
     this.state='load';this.real?.close();this.ui.loading(def.name);this.sound.start();const note=m=>{const e=document.querySelector('#step');if(e)e.textContent=m},wait=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,20)));await wait()
     try{
-      const base=buildTrack(def,def.type==='road'&&(room?room.set.rev:d.rev)),t=seasonTrack(base,season),rk=t.key+'|'+v.id;this.gkey=rk;note('Shaping the terrain');await wait();const land=new Terrain(base,{roam:mode==='free',detail:this.stage.q.detail,dem:real?this.realData.dem:null})
-      const ghost=mode==='trial'&&!def.real?this.store.ghost(rk):null,s=new Session(t,v,{mode,tune:d.tunes[v.id],assists:this.assists(),difficulty:d.settings.difficulty,ghost,color:d.colors[v.id],land,traffic:mode==='free'&&(room||d.settings.traffic)&&['road','street'].includes(def.type)?(room?0:12):0,slot:room?room.slot:null,scenery:land,laps:room?room.set.laps:undefined})
-      s.units=d.settings.units;s.known=new Set(def.real?[]:d.found[def.id]||[]);const clock=room?room.set.clock:this.clock;if(clock)s.day0=+clock*3600;if(room){s.count=1e9;this.addRemotes(s)}
+      const base=buildTrack(def,def.type==='road'&&!dark&&(room?room.set.rev:d.rev)),t=seasonTrack(base,season),rk=t.key+'|'+v.id;this.gkey=rk;note('Shaping the terrain');await wait();const land=new Terrain(base,{roam:mode==='free',detail:this.stage.q.detail,dem:real?this.realData.dem:null})
+      const ghost=mode==='trial'&&!def.real?this.store.ghost(rk):null,s=new Session(t,v,{mode,tune:d.tunes[v.id],assists:this.assists(),difficulty:d.settings.difficulty,ghost,color:d.colors[v.id],land,traffic:mode==='free'&&!dark&&(room||d.settings.traffic)&&['road','street'].includes(def.type)?(room?0:12):0,slot:room?room.slot:null,scenery:land,laps:room?room.set.laps:undefined})
+      s.units=d.settings.units;s.known=new Set(def.real?[]:d.found[def.id]||[]);const clock=dark?'':room?room.set.clock:this.clock;if(clock)s.day0=+clock*3600;if(room){s.count=1e9;this.addRemotes(s)}
       let photo=null;if(real&&this.realData.photo){const c=new T.CanvasTexture(this.realData.photo.canvas);c.colorSpace=T.SRGBColorSpace;c.flipY=false;c.anisotropy=8;photo={map:c,box:new T.Vector4(...this.realData.photo.box)}}
       if(!await this.stage.load(s,land,{color:d.colors[v.id],photo,note})||id!==this.run)return
       this.session=s;const tc=d.settings.touch==='on'||(d.settings.touch==='auto'&&matchMedia('(pointer: coarse)').matches);this.hud.mount(s,tc);this.input.clear();if(tc)this.input.mountTouch(this.hud.el);this.sound.engineFor(v);this.sound.setFalls(this.stage.world.spouts||[])
-      this.ui.clear();this.state='drive';this.input.active=true;this.last=performance.now();this.acc=0;if(s.mode==='speed')this.hud.say('Hold full throttle to the finish',2600);if(s.mode==='endurance')this.hud.say('Stop in the yellow bay to pit',2600);if(s.mode==='free')this.hud.say('Explore anywhere. Follow the arrow to a place',3200)
+      this.ui.clear();this.state='drive';this.input.active=true;this.last=performance.now();this.acc=0;if(s.mode==='speed')this.hud.say('Hold full throttle to the finish',2600);if(s.mode==='endurance')this.hud.say('Stop in the yellow bay to pit',2600);if(dark)this.hud.say('Something waits at the end',4200);else if(s.mode==='free')this.hud.say('Explore anywhere. Follow the arrow to a place',3200)
     }catch(e){console.error(e);if(id===this.run){this.stage.unload();this.session=null;this.state='menu';this.ui.show(room?'multi':'map');const m=document.querySelector(room?'#roommsg':'#realmsg');if(m)m.textContent='The route could not be built. Try a lower graphics level.'}}
   }
   quit(tab='map'){this.run=(this.run||0)+1;this.stage.unload();this.session=null;this.hud.hide();this.sound.silence();this.input.active=false;this.state='menu';this.ui.show(tab)}
@@ -86,7 +86,7 @@ class App{
     if(a==='pause'&&this.state==='drive'){this.state='pause';this.ui.pause();this.sound.silence()}
     else if(a==='map'&&['drive','pause'].includes(this.state)){this.state='map';this.sound.silence();const v=this.ui.trackMap(),f=fit(this.session.t,640,400,22).f,dot=(x,z,k,r)=>{const p=f(x,z);v.insertAdjacentHTML('beforeend',`<circle class="${k}" cx="${p[0]}" cy="${p[1]}" r="${r}"/>`)};for(const r of this.session.rivals)dot(r.pos.x,r.pos.z,'riv',6);dot(this.session.car.x,this.session.car.z,'you',9)}
     else if(a==='resume'){this.ui.clear();this.state='drive';this.input.clear();this.last=performance.now()}
-    else if(a==='restart')this.play();else if(a==='quit')this.quit();else if(a==='lobby')this.quit('multi')
+    else if(a==='restart')this.play(null,!!this.session?.t.def.hidden);else if(a==='goback')this.play();else if(a==='takeprize'){const d=this.store.d;d.veh=secrets[0].id;this.store.save();this.play()}else if(a==='quit')this.quit();else if(a==='lobby')this.quit('multi')
     else if(a==='trace')this.trace();else if(a==='savephoto')this.ray?.save();else if(a==='closephoto'){this.ray?.stop();this.ray=null;this.ui.show('garage')}
     else if(a==='camera'){this.stage.view=(this.stage.view+1)%cameras.length;this.stage.snap=true;if(this.state==='pause')this.ui.pause();else this.hud.say(cameras[this.stage.view],900)}
   }
@@ -97,6 +97,8 @@ class App{
       if(e.type==='count'){h.say(String(e.n),900,'count');S.beep(440)}else if(e.type==='go'){if(s.mode!=='free'){h.say(s.mode==='drag'?'':'Go',800,'count');S.beep(880,.4)}}
       else if(e.type==='foul'){h.say('Red light',2200,'warn');S.beep(180,.5)}else if(e.type==='invalid')h.say('Off the road. Time not counted',1900,'warn')
       else if(e.type==='contact')S.thud(e.v/20);else if(e.type==='pitin')S.beep(330);else if(e.type==='pitout'){h.say('Go',900,'count');S.beep(660)}else if(e.type==='recover')h.say('Reset',700);else if(e.type==='knock')S.thud(Math.min(.5,e.v/60))
+      else if(e.type==='gate'){S.beep(110,1.2);S.silence();this.play(null,true);return}
+      else if(e.type==='key'){const v=secrets[0],fresh=this.store.unlock(v.id);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>S.beep(f,.5),i*140));this.state='prize';S.silence();this.ui.prize(v,fresh,trackById(d.track)?.name||'the map');return}
       else if(e.type==='found'){const fresh=!s.known.has(e.spot.id);if(fresh){if(!s.t.def.real)this.store.spot(s.t.id,e.spot.id);h.say('Found: '+e.spot.name,2600);S.beep(660,.18);setTimeout(()=>S.beep(990,.3),150);const m=this.stage.world.marks.find(q=>q.id===e.spot.id);if(m)m.m.visible=false}}
       else if(e.type==='lap'){
         const key=s.t.key+'|'+s.mode+'|'+s.d.v.id;let rec=false
@@ -129,7 +131,7 @@ class App{
       this.events();if(!this.session)return;const c=s.car;if(c.lastImpact>1.5){this.sound.thud(c.lastImpact/22);c.lastImpact=0}
       this.stage.draw(dt,{lookBack:!!this.input.k.KeyB});this.hear(s,c);this.hud.update();if(raw<200)this.stage.adapt(raw)
       if(this.state==='done'&&now-this.doneAt>1500){this.state='results';this.sound.silence();this.ui.results(...this.pending)}
-    }else if(this.state==='results'){s.step({},TICK);s.step({},TICK);this.stage.draw(dt)}else this.stage.draw(0,{frozen:true})
+    }else if(this.state==='results'){s.step({},TICK);s.step({},TICK);this.stage.draw(dt)}else this.stage.draw(this.state==='prize'?dt:0,{frozen:true})
   }
 }
 const app=new App()

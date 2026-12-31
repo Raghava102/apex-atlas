@@ -32,7 +32,11 @@ export const vehicles=[
   V('falcata','bike','Falcata GP4','2024','1000 cc 90° V4',210,17800,'na',235,'RWD',6,125,364,{wb:1.4,front:.49,cg:.63,cd:.33,cl:.18,mu:1.5,wide:.6,long:2.08,color:0xf08a00,two:0x18191c,style:'b',race:true,note:'Winglets keep the nose down off slow corners.'}),
   V('naga','bike','Naga 765','2024','765 cc triple',104,14400,'na',215,'RWD',6,104,302,{wb:1.37,front:.52,cg:.59,cd:.29,cl:.04,mu:1.49,wide:.55,long:1.98,color:0x1e8a4a,two:0xf2e205,style:'b',race:true,note:'Half the power, easier to ride. Start here on two wheels.'})
 ]
-export const byId=id=>vehicles.find(v=>v.id===id)
+// Not in the garage until its key is found on the Dark Road.
+export const secrets=[
+  V('noctis','hyper','Noctis Zero','2026','4.8 L twin-turbo V8 hybrid',1240,8800,'hybrid',1310,'AWD',8,104,474,{split:.3,wb:2.72,front:.43,cg:.41,cd:.7,cl:1.5,mu:1.32,wide:2.02,long:4.72,color:0x17181c,two:0xb07a1a,style:'aero',secret:true,note:'Found, not bought. Lighter than anything with this much power has a right to be.'})
+]
+export const byId=id=>vehicles.find(v=>v.id===id)||secrets.find(v=>v.id===id)
 export const stock={engine:0,weight:0,tyre:1,aero:0,final:1,bias:.6,balance:0}
 export const maxStage=v=>v.race?1:3
 export function cleanTune(v,t={}){

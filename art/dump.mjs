@@ -1,9 +1,9 @@
 // Writes the design data that Blender refines: body presets and small parts.
 import {writeFileSync} from 'node:fs'
 import * as T from 'three'
-import {vehicles} from '../src/sim/vehicles.js'
+import {vehicles as V,secrets} from '../src/sim/vehicles.js'
 import {buildProcedural,S} from '../src/gfx/vehicles.js'
-const out={styles:S,cars:[]}
+const vehicles=[...V,...secrets],out={styles:S,cars:[]}
 for(const v of vehicles){
   if(v.style==='f'&&v.id!=='arrow'||v.style==='b'&&v.id!=='kestrel')continue
   const o=buildProcedural(v,{}),parts=[];o.root.updateMatrixWorld(true)

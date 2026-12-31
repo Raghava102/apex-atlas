@@ -35,7 +35,7 @@ export class Terrain{
     this.falls=this.pickFalls();if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
       for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,B=abs(b)+26*(this.n(x*.045,z*.045)-.5),w=smooth(-30,-10,a)*(1-smooth(30,150,a+14*(B/40)**2))*(1-smooth(16,84,B))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)*(1-.55*smooth(8,70,B))*(1-.35*smooth(20,120,a))+5*(this.n(x*.06+9,z*.06)-.5)*smooth(9,24,B)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       h[q]=y}
-    this.clearRoad();this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.decor=scenery(this);this.dressTrees();this.collide();this.spots=roam?this.discover():[];this.rails();this.outcrops();this.canopy()
+    this.clearRoad();this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.decor=scenery(this);this.gate=roam&&!this.dem&&!th.void?this.portal():null;if(this.gate)this.trees=this.trees.filter(a=>hypot(a.x-this.gate.x,a.z-this.gate.z)>15);if(th.void){const p=place(t,t.len-34);this.prize={x:p.x,y:p.y,z:p.z,yaw:p.yaw}}this.dressTrees();this.collide();this.spots=roam&&!th.void?this.discover():[];this.rails();this.outcrops();this.canopy()
   }
   // Height of the land exactly as it is drawn: each cell is two triangles.
   height(x,z){const u=clamp((x-this.x0)/this.cell,0,this.nx-1.001),v=clamp((z-this.z0)/this.cell,0,this.nz-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,h=this.h,q=j*this.nx+i,A=h[q+1],B=h[q+this.nx];if(a+b<=1)return h[q]+(A-h[q])*a+(B-h[q])*b;const C=h[q+this.nx+1];return C+(B-C)*(1-a)+(A-C)*(1-b)}
@@ -70,6 +70,11 @@ export class Terrain{
   }
   // Clear trees from every building's plot, and make its walls solid.
   dressTrees(){if(this.crop?.size)this.trees=this.trees.filter(a=>!this.inCrop(a.x,a.z)||this.n(a.x*1.7,a.z*1.7)>.66);const big=this.decor.filter(e=>e.F>.5);if(big.length)this.trees=this.trees.filter(a=>!big.some(e=>abs(a.x-e.x)<e.F+2.5&&abs(a.z-e.z)<e.F+2.5));for(const e of this.decor)if(foot[e.k]&&!e.hill){const [w,l]=foot[e.k];this.put(e.x,e.z,hypot(w,l)/2,{x:e.x,z:e.z,w:l,l:w,yaw:e.yaw})}}
+  // One quiet gap in the edge of every free-roam map, near enough to find.
+  portal(){
+    const m=37,o=[];for(let q=0;q<4;q++){const h=q<2,a0=h?this.x0:this.z0,a1=h?this.x1:this.z1;for(let a=a0+90;a<a1-90;a+=22){const x=h?a:q===2?this.x0+m:this.x1-m,z=h?q===0?this.z0+m:this.z1-m:a,y=this.height(x,z);if(this.water!==null&&y<this.water+1.2)continue;const g=this.slope(x,z),sl=hypot(g[0],g[1]);if(sl>.32)continue;let d=1e9;for(let i=0;i<this.t.n;i+=6)d=min(d,hypot(this.t.x[i]-x,this.t.z[i]-z));o.push({x,z,y,yaw:[0,PI,PI/2,-PI/2][q],score:d+sl*500})}}
+    return o.sort((a,b)=>a.score-b.score)[0]||null
+  }
   inCrop(x,z){const c=this.crop;if(!c)return false;const i=floor(x/3),j=floor(z/3);return c.has(i+','+j)||c.has(i-1+','+j)||c.has(i+1+','+j)||c.has(i+','+(j-1))||c.has(i+','+(j+1))}
   // Free roam: solid barriers where the land falls away beside the road.
   rails(){

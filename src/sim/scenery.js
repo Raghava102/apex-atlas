@@ -42,7 +42,7 @@ export function scenery(land){
   const add=(k,s,side,n,q={})=>{
     const f=foot[k],F=f?hypot(f[0],f[1])/2:0,d=W+n+(f?max(f[0],f[1]*0)/2:0),p=place(t,((s%t.len)+t.len)%t.len,side*d);if(out(p)&&!q.sea)return null;const near=nearestDistance(t,p.x,p.z,F>30?2:1)[0];if(near<W+(f?min(F,f[0]/2+.6):0)+min(n,.3)-.2&&n>0)return null
     const g=f?land.slope(p.x,p.z):[0,0],sl=hypot(g[0],g[1]);if(f&&sl>(F<4?.45:F<9?.34:.4)*(q.easy?1.7:1))return null;if(land.water!==null&&land.height(p.x,p.z)<land.water+1.2&&!q.sea)return null
-    if(F>1.5&&o.some(e=>e.F>1.5&&hypot(e.x-p.x,e.z-p.z)<(e.F+F)*.86))return null;if(F>1.5&&land.buildings.length){if(q.solo)land.buildings=land.buildings.filter(b=>hypot(b.x-p.x,b.z-p.z)>=hypot(b.w,b.l)/2+F+1);else if(land.buildings.some(b=>hypot(b.x-p.x,b.z-p.z)<hypot(b.w,b.l)/2+F))return null}
+    if(F>.6&&o.some(e=>e.F>.6&&!e.over&&hypot(e.x-p.x,e.z-p.z)<(e.F+F)*.86))return null;if(F>1.5&&land.buildings.length){if(q.solo)land.buildings=land.buildings.filter(b=>hypot(b.x-p.x,b.z-p.z)>=hypot(b.w,b.l)/2+F+1);else if(land.buildings.some(b=>hypot(b.x-p.x,b.z-p.z)<hypot(b.w,b.l)/2+F))return null}
     // Sit on the lowest corner so no wall ever hangs in the air.
     let y=land.height(p.x,p.z);const yaw=atan2(-side*cos(p.yaw),side*sin(p.yaw))+(q.turn||0);if(f){let lo=1/0,hi=-1/0;for(const a of [-1,1])for(const b of [-1,1]){const w=b*f[1]/2,l=a*f[0]/2,h=land.height(p.x+cos(yaw)*w+sin(yaw)*l,p.z-sin(yaw)*w+cos(yaw)*l);lo=min(lo,h);hi=max(hi,h)}if(hi-lo>(F<9?2.4:7)*(q.easy?2:1))return null;y=hi-.05;q.sink=hi-lo+.6}
     const e={k,x:p.x,z:p.z,y:y+(q.hill||0),yaw,s,side,i:p.i,F,r:R(),r2:R(),r3:R(),...q};o.push(e);return e}

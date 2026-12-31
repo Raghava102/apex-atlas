@@ -18,5 +18,6 @@ export const themes={
   park:{look:{bare:.04,tone:.75,rk:0xa8a290,sky:0x3f86cc,hor:0xc6dcea},vista:{foot:70,peak:900,snow:560},shrub:.6,stone:.05,ground:[0x4c7030,0x5f8238],rock:0x7c7458,hill:6,tree:'broad',density:1.7,fog:.0006,backdrop:240,side:-1},
   alps:{look:{bare:.02,tone:.9,rk:0xb0aca4,sky:0x1f6cc4,hor:0xb4d2ea},water:1,view:1,vista:{foot:260,peak:1500,snow:520},shrub:.35,stone:1.3,bank:9,ground:[0x5a8a34,0x74963e],rock:0x7a766e,hill:80,tree:'cedar',density:.6,fog:.0005,backdrop:700,snow:1,falls:2,side:-1},
   cape:{look:{field:160,crops:'cape',bare:.25,tone:.95,rk:0xc89a5a,sky:0x3a92d8,hor:0xcbe4ec},shrub:.4,stone:.2,ground:[0x7a8c42,0x93954e],rock:0x9a8a62,hill:12,tree:'broad',density:.14,fog:.00055,backdrop:0,water:1,side:1},
+  void:{void:1,look:{bare:0,tone:0,sky:0x000000,hor:0x000000},ground:[0x15161a,0x1a1b20],rock:0x15161a,hill:0,density:0,fog:.0105,backdrop:0,side:1},
   real:{look:{bare:.2,tone:.7,rk:0xa08a6a,sky:0x4a8cc8,hor:0xd4dfe2},vista:{foot:60,peak:300},shrub:.5,stone:.5,ground:[0x56702f,0x74803e],rock:0x857a62,hill:0,tree:'broad',mixTree:'spread',density:1,fog:.00055,backdrop:0,side:1}
 }
