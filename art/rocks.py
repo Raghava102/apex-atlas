@@ -14,5 +14,5 @@ for q in range(1,6):
     ax=np.array([[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],float);n=np.concatenate([ax+r.normal(scale=.24,size=(6,3)),r.normal(size=(7,3))]);n/=np.linalg.norm(n,axis=1,keepdims=True);h=np.r_[[.98,.98,.72,.72,.60,.60],r.uniform(.78,1.0,7)]*r.uniform(.88,1.08,13)
     c=np.maximum(d@n.T,1e-3)/h;k=26;R=1/(np.log(np.exp((c-c.max(1,keepdims=True))*k).sum(1))/k+c.max(1));P=d*R[:,None]
     tilt=P@np.array([.16,.1,.98]);w=tilt*7.5+noise(P*.8,q)*1.1;lay=np.abs((w%1)-.5)*2;groove=np.clip((lay-.80)/.2,0,1);P*=(1-.055*groove-.022*(np.floor(w)*.618%1))[:,None];P*=(1+.045*noise(P*1.9,q+20)+.018*np.abs(noise(P*6,q+30)))[:,None]
-    me.vertices.foreach_set('co',P.ravel());me.update();m=o.modifiers.new('d','DECIMATE');m.ratio=380/len(me.polygons);bpy.ops.object.modifier_apply(modifier='d');bpy.ops.object.shade_smooth_by_angle(angle=.62)
+    me.vertices.foreach_set('co',P.ravel());me.update();m=o.modifiers.new('d','DECIMATE');m.ratio=210/len(me.polygons);bpy.ops.object.modifier_apply(modifier='d');bpy.ops.object.shade_smooth_by_angle(angle=.62)
     me.materials.append(bpy.data.materials.new('crag'));f=f'{out}/crag{q}.glb';bpy.ops.export_scene.gltf(filepath=f,use_selection=True,export_yup=True,export_texcoords=False,export_animations=False);print('CRAG',q,len(me.polygons),os.path.getsize(f)//1024)
