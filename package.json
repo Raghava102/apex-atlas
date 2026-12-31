@@ -24,6 +24,7 @@
   "type": "module",
   "private": true,
   "devDependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
     "@gltf-transform/cli": "^4.5.1",
     "peer": "^1.0.2",
     "playwright": "^1.66.1",

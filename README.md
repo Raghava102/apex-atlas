@@ -21,6 +21,11 @@ Rebuild the art with Blender's Python module: `node art/dump.mjs designs.json`, 
 
 Room tests need a local introducer: `npx peerjs --port 9100 --path /`, then build with `VITE_SIGNAL=127.0.0.1:9100`. Set `NO_ROOMS=1` to skip them.
 
+## Credits
+
+- Leaf, bark, grass, soil and stone textures and tree generation: [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT licence (`public/licences/ez-tree.txt`).
+- Rebuild them with `python art/photo.py`, `node art/grow.mjs`, `python art/sheets.py` and `sh art/pack.sh`.
+
 ## Vehicles
 
 Figures are measured from the game's own physics.

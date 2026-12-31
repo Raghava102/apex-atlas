@@ -17,6 +17,7 @@ export class Terrain{
       const x=x0+i*cell,z=z0+j*cell,[d,q]=nearestDistance(t,x,z);let y
       if(dem)y=dem(x,z);else{let s=0,w=0;for(let k=0;k<P.length;k+=3){const e=(P[k]-x)**2+(P[k+2]-z)**2+60,v=1/(e*e);s+=v*P[k+1];w+=v}y=s/w}
       if(q>=0)y=mix(t.y[q],y,smooth(edge,edge+34,d))
+      if(th.bank&&!dem){const sd=smooth(-.04,.05,fbm(this.n,x*.006+40,z*.006+11,2)-.375);y+=th.bank*sd*smooth(edge-cell*.3,edge+9,d)*(.75+.6*this.n(x*.05,z*.05))}
       const far=smooth(edge+2,edge+170,d);y+=far*th.hill*(fbm(this.n,x*.0036,z*.0036)-.36)*1.5
       for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx;y+=f.h*smooth(-1,7,a)*(1-smooth(60,150,a))*(1-smooth(26,70,abs(b)))*smooth(edge,edge+8,d);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       if(th.water){const u=th===themes.city?1-smooth(60,150,hypot(x-cx-60,z-(z0+z1)/2)):smooth(80,260,(z-(z0+z1)/2)*(t.id==='cape'?-1:1)-(z1-z0)/2+m*.95);y=mix(y,lo-14,u*smooth(edge,edge+70,d))}
@@ -33,8 +34,8 @@ export class Terrain{
     return o
   }
   plant(detail){
-    const t=this.t,th=this.th,R=this.R;if(!th.density)return;const circuit=['circuit','street','endurance'].includes(t.def.type),W=t.half+t.run,clear=W+(circuit?6:2.2),n=floor(min(9000,t.len*.42*th.density*[.5,1,1.35][detail]))
-    for(let i=0;i<n;i++){const s=R()*t.len,side=R()<.5?-1:1,o=clear+R()**1.9*(circuit?130:95),p=place(t,s,side*o),r=[R(),R(),R(),R()],[q]=nearestDistance(t,p.x,p.z);if(q<clear-1)continue;if(this.falls.some(f=>hypot(p.x-f.x+f.dx*5,p.z-f.z+f.dz*5)<13))continue;const y=this.height(p.x,p.z);if(th.water&&y<this.lo-3.5)continue
+    const t=this.t,th=this.th,R=this.R;if(!th.density)return;const circuit=['circuit','street','endurance'].includes(t.def.type),W=t.half+t.run,clear=W+(circuit?6:2.2),n=floor(min(16000,t.len*.42*th.density*[.5,1,1.35][detail]))
+    for(let i=0;i<n;i++){const s=R()*t.len,side=R()<.5?-1:1,o=clear+R()**1.75*(circuit?130:95),p=place(t,s,side*o),r=[R(),R(),R(),R()],[q]=nearestDistance(t,p.x,p.z);if(q<clear-1)continue;if(this.falls.some(f=>hypot(p.x-f.x+f.dx*5,p.z-f.z+f.dz*5)<13))continue;const y=this.height(p.x,p.z);if(th.water&&y<this.lo-3.5)continue
       const rock=th.tree==='rock',sc=rock?.4+r[0]*1.6:.75+r[0]*.75;this.trees.push({x:p.x,y:y-.15,z:p.z,s:sc,a:r[1]*6.28,c:r[2],kind:th.mixTree&&r[3]<.3?th.mixTree:th.tree})}
   }
   build(detail){

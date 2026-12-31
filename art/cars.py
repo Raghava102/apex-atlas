@@ -59,7 +59,11 @@ def hull(c,N,J):
     for x in xs:
         z=L*(.5-x);be=belt(x);w=hw*key(s['plan'],x)
         for q in(zf,zr):w+=s['flare']*math.exp(-(((z-q)/.36)**2))*.5
-        w=min(w,hw+.03);bot=yb+((1-x/.04)*.05 if x<.04 else (x-.95)*2.2 if x>.95 else 0)
+        for q in(zf,zr):w+=s['flare']*.35*math.exp(-(((z-q)/.42)**2))
+        # Bumpers wrap round in plan instead of ending square.
+        for u in(x/.075,(1-x)/.065):
+            if u<1 and not c['race']:w*=.845+.155*math.sqrt(max(0,1-(1-u)**2))
+        w=min(w,hw+.045);bot=yb+((1-x/.04)*.05 if x<.04 else (x-.95)*2.2 if x>.95 else 0)
         for q in(zf,zr):
             d=abs(z-q)
             if d<Ra:bot=max(bot,s['r']+math.sqrt(Ra*Ra-d*d))
@@ -125,6 +129,7 @@ def hull(c,N,J):
         across(cuts[2],j0,J+1);across(cuts[3],j0,J+1);along(j0,cuts[2],cuts[3])
         hb=J+max(1,round(J*.16));across(cuts[1],hb,full);along(hb,cuts[0],cuts[1]);across(cuts[0],hb,full)
         if x3<.9:across(cuts[4],hb,full);along(hb,cuts[4],.965)
+        along(round(J*.34),cuts[5],.992);along(round(J*.3),.012,cuts[0])
         across(cuts[0],round(J*.35),J);across(cuts[5],round(J*.4),J)
     E=[e for e in E if all(f.material_index not in(2,3) for f in e.link_faces)]
     if E:
@@ -186,6 +191,19 @@ def cabin(c,s,g):
         cube('handle','black',.012,.022,.16,q*(hw*.99),belt((x0+x2)/2)-.12,L*(.5-(x0+(x2-x0)*.7)),.004)
     # Roof seams and wipers.
     for q in(-1,1):cube('wiper','black',.5,.012,.018,q*.26-.1,top(x0+.012)+.018,L*(.5-x0-.012),.003)
+def tailend(c,s,g):
+    zf,zr,hw,L,yb,top,belt=g;Z=-L/2;race=c['race'];b=belt(.985);mid=yb+(b-yb)*.3
+    # Valance, diffuser with strakes, and twin outlets with dark bores.
+    cube('valance','black',hw*1.36,(b-yb)*.34,.1,0,mid*.86,Z+.035,.035);cube('floorlip','carbon',hw*1.5,.02,.34,0,yb+.02,Z+.12,.006,-.16)
+    for i in range(-3,4):cube('strake','carbon',.012,.11,.3,i*hw*.17,yb+.05,Z+.1,.003,-.12)
+    if c['style']!='ev':
+        ex=hw*(.5 if not s.get('mid') else .2)
+        for q in(-1,1):
+            for e in(0,1) if s.get('mid') or hw>.93 else (0,):
+                X=q*(ex+e*.115);cyl('tip','chrome',.05,.15,(X,mid*.84,Z-.015),'Z',28);cyl('bore','black',.041,.156,(X,mid*.84,Z-.016),'Z',24)
+    # Shadow gap under the boot edge and a plate recess.
+    cube('recess','black',.6,.165,.03,0,yb+(b-yb)*.6,Z+.004,.02);cube('lampbar','black',hw*1.62,.018,.02,0,b-.012,Z+.008,.004)
+    for q in(-1,1):cube('reflector','tail',.17,.022,.016,q*hw*.66,mid*1.02,Z+.0,.005)
 def bring(c):
     for k,p in enumerate(c['parts']):
         bm=bmesh.new();v=[bm.verts.new(P(*p['p'][i:i+3])) for i in range(0,len(p['p']),3)];names=[]
@@ -226,7 +244,7 @@ for c in D['cars']:
     for lod in(0,1):
         bpy.ops.wm.read_factory_settings(use_empty=True);MATS.clear()
         if c['style'] not in('f','b'):
-            o,s,g=hull(c,(120,52)[lod],(18,9)[lod])
-            if not lod:cabin(c,s,g)
+            o,s,g=hull(c,(150,52)[lod],(20,9)[lod])
+            if not lod:cabin(c,s,g);c['race'] or tailend(c,s,g)
             else:cube('floor','black',c['wide']*.78,.3,c['long']*.9,0,.28,0,0)
         bring(c);finish(c,c['id']+('-lod' if lod else ''),1 if not lod else .55 if c['style'] in('f','b') else .8)
