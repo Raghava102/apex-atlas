@@ -1,7 +1,7 @@
 export const levels=[
   {name:'Low',level:0,px:1,scale:.8,msaa:0,shadow:1024,reach:46,detail:0,mirror:0,live:0,ao:false,bloom:false,grass:0,rain:900,flakes:350,near:55,lod:true},
   {name:'Medium',level:1,px:1.1,scale:1,msaa:2,shadow:2048,reach:64,detail:1,mirror:.35,live:0,ao:false,bloom:true,grass:.45,rain:2200,flakes:900,near:90},
-  {name:'High',level:2,px:1.3,scale:1,msaa:4,shadow:2048,reach:72,detail:1,mirror:.4,live:96,ao:true,bloom:true,grass:1,rain:4200,flakes:1700,near:140},
+  {name:'High',level:2,px:1.3,scale:1,msaa:4,shadow:2048,reach:72,detail:1,mirror:.55,live:96,ao:true,bloom:true,grass:1,rain:4200,flakes:1700,near:140},
   {name:'Ultra',level:3,px:2,scale:1,msaa:4,shadow:4096,reach:84,detail:2,mirror:1,live:256,ao:true,bloom:true,grass:1.7,rain:7000,flakes:3000,near:210}
 ]
 // Pick a level from what the browser reveals about the graphics chip.
