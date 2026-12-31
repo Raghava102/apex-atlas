@@ -21,6 +21,6 @@ void main(){vec4 c=texture2D(tDiffuse,vUv);float z=texture2D(tDepth,vUv).r;vec4 
 // Applied to finished colours: a gentle S-curve, cool shadows, warm lights,
 // slightly muted greens and a darker edge.
 export const GRADE=`
-  {vec3 c=gl_FragColor.rgb;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.86);float g=clamp(c.g-max(c.r,c.b),0.,1.);c=mix(c,vec3(c.r+g*.3,c.g-g*.16,c.b),.9);
+  {vec3 c=gl_FragColor.rgb;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.96);float g=clamp(c.g-max(c.r,c.b),0.,1.);c=mix(c,vec3(c.r+g*.3,c.g-g*.16,c.b),.9);
   c=mix(c,c*c*(3.-2.*c),.42);l=dot(c,vec3(.2126,.7152,.0722));c+=vec3(-.012,.002,.016)*(1.-smoothstep(0.,.45,l));c*=mix(vec3(1.),vec3(1.035,1.,.93),smoothstep(.3,.9,l));
-  vec2 q=vUv-.5;c*=1.-.5*smoothstep(.28,.95,length(q*vec2(1.25,1.05)));gl_FragColor=vec4(clamp(c,0.,1.),1.);}`
+  vec2 q=vUv-.5;c*=1.-.3*smoothstep(.34,1.,length(q*vec2(1.25,1.05)));gl_FragColor=vec4(clamp(c,0.,1.),1.);}`

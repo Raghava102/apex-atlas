@@ -69,7 +69,8 @@ export class Terrain{
       this.trees.push({x:p.x,y:y-.15,z:p.z,s:.95+r[0]*.6,a:r[1]*6.28,c:r[2],kind:th.mixTree&&r[3]<.45?th.mixTree:th.tree})}
   }
   // Clear trees from every building's plot, and make its walls solid.
-  dressTrees(){const big=this.decor.filter(e=>e.F>.5);if(big.length)this.trees=this.trees.filter(a=>!big.some(e=>abs(a.x-e.x)<e.F+2.5&&abs(a.z-e.z)<e.F+2.5));for(const e of this.decor)if(foot[e.k]&&!e.hill){const [w,l]=foot[e.k];this.put(e.x,e.z,hypot(w,l)/2,{x:e.x,z:e.z,w:l,l:w,yaw:e.yaw})}}
+  dressTrees(){if(this.crop?.size)this.trees=this.trees.filter(a=>!this.inCrop(a.x,a.z)||this.n(a.x*1.7,a.z*1.7)>.66);const big=this.decor.filter(e=>e.F>.5);if(big.length)this.trees=this.trees.filter(a=>!big.some(e=>abs(a.x-e.x)<e.F+2.5&&abs(a.z-e.z)<e.F+2.5));for(const e of this.decor)if(foot[e.k]&&!e.hill){const [w,l]=foot[e.k];this.put(e.x,e.z,hypot(w,l)/2,{x:e.x,z:e.z,w:l,l:w,yaw:e.yaw})}}
+  inCrop(x,z){const c=this.crop;if(!c)return false;const i=floor(x/3),j=floor(z/3);return c.has(i+','+j)||c.has(i-1+','+j)||c.has(i+1+','+j)||c.has(i+','+(j-1))||c.has(i+','+(j+1))}
   // Free roam: solid barriers where the land falls away beside the road.
   rails(){
     const t=this.t,W=t.half+.72;this.rail=[new Uint8Array(t.n),new Uint8Array(t.n)];if(!this.roam||t.def.type!=='road'||t.def.barrier==='none'||this.dem)return

@@ -47,7 +47,7 @@ export const tracks=[
  about:'Flat, flowing national circuit near the coast. The home of Indian bike racing, with quick direction changes.',
  len:3720,r:42,elev:[[0,0],[.3,2],[.6,-1],[.8,1]],
  pts:[[0,0],[16,0],[32,-1],[42,-6],[43,-15],[36,-20],[27,-17],[20,-21],[21,-30],[14,-36],[2,-35],[-6,-28],[-13,-30],[-21,-37],[-32,-35],[-37,-26],[-32,-17],[-36,-8],[-30,-1],[-16,0]]},
-{id:'hussain',name:'Hyderabad Lakeside',place:'Telangana, India',lat:17.42,lon:78.47,type:'street',theme:'city',time:18.6,width:10.5,run:1,barrier:'concrete',grip:.96,
+{id:'hussain',name:'Hyderabad Lakeside',place:'Telangana, India',lat:17.42,lon:78.47,type:'street',theme:'city',time:17.8,width:10.5,run:1,barrier:'concrete',grip:.96,
  surface:'City asphalt, painted lines and light bumps',safety:'Concrete walls with debris fencing, two chicanes, street-legal kerbs',
  about:'Temporary street circuit around the lake at dusk. Ninety-degree corners, walls close by, one long lakeside blast.',
  len:2830,r:20,elev:[[0,0],[.25,3],[.5,5],[.75,1]],
