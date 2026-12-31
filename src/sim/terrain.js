@@ -34,7 +34,7 @@ export class Terrain{
     this.falls=this.pickFalls();if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
       for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,B=abs(b)+26*(this.n(x*.045,z*.045)-.5),w=smooth(-30,-10,a)*(1-smooth(30,150,a+14*(B/40)**2))*(1-smooth(16,84,B))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)*(1-.55*smooth(8,70,B))*(1-.35*smooth(20,120,a))+5*(this.n(x*.06+9,z*.06)-.5)*smooth(9,24,B)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       h[q]=y}
-    this.clearRoad();this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[];this.outcrops();this.canopy()
+    this.clearRoad();this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[];this.rails();this.outcrops();this.canopy()
   }
   // Height of the land exactly as it is drawn: each cell is two triangles.
   height(x,z){const u=clamp((x-this.x0)/this.cell,0,this.nx-1.001),v=clamp((z-this.z0)/this.cell,0,this.nz-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,h=this.h,q=j*this.nx+i,A=h[q+1],B=h[q+this.nx];if(a+b<=1)return h[q]+(A-h[q])*a+(B-h[q])*b;const C=h[q+this.nx+1];return C+(B-C)*(1-a)+(A-C)*(1-b)}
@@ -66,6 +66,15 @@ export class Terrain{
     for(let i=0;i<n;i++){const s=R()*t.len,side=R()<.5?-1:1,p=place(t,s,side*(W+2.3+R()*5.5)),r=[R(),R(),R(),R()];if(this.n(s*.0062+9,2.5)<.42)continue;const [q,qi]=nearestDistance(t,p.x,p.z);if(q<W+2.2||this.open[p.i]>.3&&side===this.out[p.i])continue;void qi
       if(this.falls.some(f=>hypot(p.x-f.x,p.z-f.z)<20)||this.trees.some(a=>abs(a.x-p.x)<2.6&&abs(a.z-p.z)<2.6))continue;const y=this.height(p.x,p.z);if(th.water&&y<this.lo-3.5)continue
       this.trees.push({x:p.x,y:y-.15,z:p.z,s:.95+r[0]*.6,a:r[1]*6.28,c:r[2],kind:th.mixTree&&r[3]<.45?th.mixTree:th.tree})}
+  }
+  // Free roam: solid barriers where the land falls away beside the road.
+  rails(){
+    const t=this.t,W=t.half+.72;this.rail=[new Uint8Array(t.n),new Uint8Array(t.n)];if(!this.roam||t.def.type!=='road'||t.def.barrier==='none'||this.dem)return
+    for(const [e,side] of [[0,1],[1,-1]]){const r=this.rail[e];for(let i=2;i<t.n-3;i++){const p=place(t,i*t.ds,side*(t.half+15)),q=place(t,i*t.ds,side*(t.half+26)),drop=max(t.y[i]-this.height(p.x,p.z),(t.y[i]-this.height(q.x,q.z))*.6);r[i]=(drop>4.2||this.open[i]>.5&&this.out[i]===side)&&!(nearestDistance(t,p.x,p.z)[0]<9)?1:0}
+      for(let k=0;k<2;k++){const o=r.slice();for(let i=3;i<t.n-3;i++)r[i]=o[i-1]+o[i]+o[i+1]>=2?1:0}
+      for(const s of this.spots){const [d,i]=nearestDistance(t,s.x,s.z,6);if(i>=0&&d<160)for(let k=-5;k<=5;k++)r[t.at(i+k)]=0}
+      let a=-1;for(let i=0;i<=t.n;i++){if(i<t.n&&r[i]){if(a<0)a=i}else if(a>=0){if(i-a<6)r.fill(0,a,i);a=-1}}
+      for(let i=0;i<t.n-1;i++)if(r[i]&&r[i+1]){const p=place(t,(i+.5)*t.ds,side*(W+.12));this.put(p.x,p.z,t.ds,{x:p.x,z:p.z,w:.3,l:t.ds*1.12,yaw:p.yaw,rail:1})}}
   }
   // Rock faces beside the road wherever the hill climbs straight from the verge.
   outcrops(){

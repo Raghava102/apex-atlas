@@ -34,7 +34,7 @@ class Rival{
     if(this.u>1)this.n+=slide*dt
     if(this.shove){this.n=clamp(this.n+this.shove*dt,-t.half-t.run+1.1,t.half+t.run-1.1);this.shove*=Math.exp(-3*dt)}
     this.yawOff=this.u>3?Math.atan2(slide,this.u):0
-    const ds=this.u*dt/max(.3,1-this.n*this.pos.k);this.s+=ds;this.total+=ds
+    if(this.slide){this.slide*=Math.exp(-2*dt);if(this.slide>-.05)this.slide=0}const ds=(this.u+(this.slide||0))*dt/max(.3,1-this.n*this.pos.k);this.s+=ds;this.total+=ds
     if(t.closed&&this.s>=t.len)this.s-=t.len
     if(!t.closed)this.s=min(this.s,t.len-3)
     place(t,this.s,this.n,this.pos);this.ay=this.u*this.u*this.pos.k;this.lean+=(clamp(Math.atan(this.ay/9.81),-1.1,1.1)-this.lean)*min(1,dt*6)
@@ -181,9 +181,9 @@ export class Session{
     const c=this.car,p=o.pos,t=this.t,oy=p.yaw+(o.yawOff||0),h=overlap(c.x,c.z,c.yaw,this.d.v.long*.49,this.d.v.wide*.49,p.x,p.z,oy,o.d.v.long*.49,o.d.v.wide*.49);if(!h)return
     const [nx,nz,depth]=h,dir=o.dir||1,m1=this.d.kg,m2=o.d.kg,share=m2/(m1+m2),sy=Math.sin(p.yaw),cy=Math.cos(p.yaw),along=nx*sy+nz*cy,left=nx*cy-nz*sy
     c.x+=nx*depth*share;c.z+=nz*depth*share;const back=depth*(1-share);const wide=traffic?t.half+2.2:t.half+t.run-1;o.n=clamp(o.n-left*back,-wide,wide);const ds=-along*back;o.s=t.closed?(o.s+ds+t.len)%t.len:clamp(o.s+ds,0,t.len-1);if(o.total!==undefined)o.total+=ds
-    const S=Math.sin(c.yaw),C=Math.cos(c.yaw),vx=c.u*S+c.v*C,vz=c.u*C-c.v*S,ou=o.u*dir,vn=(vx-ou*sy)*nx+(vz-ou*cy)*nz
+    const S=Math.sin(c.yaw),C=Math.cos(c.yaw),vx=c.u*S+c.v*C,vz=c.u*C-c.v*S,ou=(o.u+(o.slide||0))*dir,vn=(vx-ou*sy)*nx+(vz-ou*cy)*nz
     if(vn<0){const j=-1.14*vn/(1/m1+1/m2),dv=j/m1,e=-vn;c.contact(nx,nz,(c.x+p.x)/2,(c.z+p.z)/2);c.hit=max(c.hit,min(1,e/12));c.lastImpact=max(c.lastImpact||0,e*.6)
-      const ax=vx+nx*dv,az=vz+nz*dv;c.u=ax*S+az*C;c.v=(ax*C-az*S)*.8;c.w+=clamp(((p.x-c.x)*nz-(p.z-c.z)*nx)*e*.05,-1,1);o.u=max(0,o.u-j/m2*along*dir);o.shove=clamp((o.shove||0)-left*j/m2,-5,5)
+      const ax=vx+nx*dv,az=vz+nz*dv;c.u=ax*S+az*C;c.v=(ax*C-az*S)*.8;c.w+=clamp(((p.x-c.x)*nz-(p.z-c.z)*nx)*e*.05,-1,1);const nu=(o.u+(o.slide||0))-j/m2*along*dir;o.u=max(0,nu);o.slide=min(0,nu);o.shove=clamp((o.shove||0)-left*j/m2,-5,5)
       if(e>2.6){const f=(c.x-p.x)*Math.sin(oy)+(c.z-p.z)*Math.cos(oy),q=(c.x-p.x)*Math.cos(oy)-(c.z-p.z)*Math.sin(oy),L=o.d.v.long/2,W=o.d.v.wide/2;(o.dents||(o.dents=[])).push({f:clamp(f,-L,L),q:clamp(q,-W,W),il:-(nx*Math.cos(oy)-nz*Math.sin(oy)),fw:-(nx*Math.sin(oy)+nz*Math.cos(oy)),d:clamp((e-2.2)*.0125,0,.34),v:e})}
       if(e>1.5)this.emit('contact',{v:e});if(traffic&&e>4&&o.wreck<=0)o.wreck=5}
     place(t,o.s,o.n,p);c.sync()

@@ -7,6 +7,9 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js'
 import {AOPass} from './ao.js'
 import {FilmPass,GRADE} from './film.js'
 import {World} from './world.js'
+import {Damage,Debris} from './damage.js'
+import {LooseView} from './loose.js'
+import {nearestDistance} from '../sim/track.js'
 import {loadVehicle,pose,setHeadlights} from './vehicles.js'
 import {levels,detect} from './quality.js'
 import {clamp,mix,place} from '../sim/track.js'
@@ -74,7 +77,7 @@ export class Stage{
     if(k!==this.token)return false;note('Building the landscape');await new Promise(r=>setTimeout(r,0));this.world=new World(this.scene,session.t,land,{q:this.q,photo});note('Growing the forest');await this.world.grow();if(k!==this.token)return false
     this.car=own;this.scene.add(own.root);own.body.add(this.head,this.head.target);this.rivals=rs;this.cars=tr;this.remote=new Map();for(const o of [...rs,...tr])this.scene.add(o.root)
     if(gh){this.ghost=gh;const gm=new T.MeshBasicMaterial({color:0x9fd8ff,transparent:true,opacity:.22,depthWrite:false});gh.root.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(()=>gm):gm;o.castShadow=false}});gh.root.visible=false;this.scene.add(gh.root)}
-    this.fx=new Effects(this.scene,this.world);this.world.setTime(session.day,true);this.relight();this.yaw=session.car.yaw;this.snap=true;this.gleamed=false;this.r.compile(this.scene,this.cam);return true
+    this.fx=new Effects(this.scene,this.world);this.bits=new Debris(this.scene,this.world);this.bits.ground=(x,z)=>{const [d,i]=nearestDistance(session.t,x,z),h=land.height(x,z);return i>=0&&d<session.t.half+1.5?Math.max(h,session.t.y[i]):h};this.wounds=new Map();this.looseView=session.loose?new LooseView(this.world,session.loose):null;this.world.setTime(session.day,true);this.relight();this.yaw=session.car.yaw;this.snap=true;this.gleamed=false;this.r.compile(this.scene,this.cam);return true
   }
   // Other players come and go, so their cars load on demand.
   sync(list){for(const p of list)if(!this.remote.has(p)){const h={o:null};this.remote.set(p,h);loadVehicle(p.d.v,{color:p.paint,lod:true}).then(o=>{if(this.remote?.get(p)!==h)return;h.o=o;h.tag=label(p.name);o.root.add(h.tag);this.scene.add(o.root)})}
@@ -86,7 +89,7 @@ export class Stage{
     w.hemi.intensity=w.sky0*(1-.4*k);this.scene.environmentIntensity=mix(.8,1.4,w.night)*(1-.28*k);if(this.film)this.film.uniforms.mist.value=this.mist0*(1+.55*k)
   }
   relight(){const w=this.world;this.r.toneMappingExposure=mix(1.22,1.75,Math.min(1,Math.max(0,1-w.skyU.sun.value.y*2.2)))*(w.night>.6?.72:1)*(w.season.rain?1.12:1);if(this.film){const u=this.film.uniforms,S=w.season,d=1-w.night;u.sun.value.copy(w.skyU.sun.value);u.sunC.value.copy(w.sun.color).multiplyScalar(w.night>.7?0:Math.min(2.6,w.sun.intensity*.55));u.airC.value.copy(w.scene.fog.color).multiplyScalar(.92);u.mist.value=(w.isDeck||w.th.flat?.0003:w.th.shrub>.8?.0042:.002)*Math.min(2.2,.55+.45*S.fog);this.mist0=u.mist.value;u.base.value=w.lo;u.fall.value=w.th.hill>50?46:26;u.shaft.value=(w.isDeck||w.night>.6?0:w.th.shrub?1:.45)*(S.rain?.25:S.fog>3?.8:1);u.rays.value=S.rain?.12:S.fog>3?.25:w.isDeck?.25:2.1*d}const s=new T.Scene(),m=w.skyMesh.clone();s.add(m);const g=new T.Mesh(new T.CircleGeometry(90,24),new T.MeshBasicMaterial({color:w.hemi.groundColor.clone().multiplyScalar(.5+.5*(1-w.night))}));g.rotation.x=-PI/2;g.position.y=-3;s.add(g);this.scene.environment=this.env(s);this.scene.environmentIntensity=mix(.8,1.4,w.night);const on=w.night>.35||w.season.fog>2;setHeadlights(on);this.head.intensity=on?380:0;this.headOn=on;if(this.bloom)this.bloom.strength=mix(.12,.42,w.night)}
-  unload(){this.token++;if(!this.world)return;if(!this.car){this.world.dispose();this.world=null;return}this.world.dispose();for(const o of [this.car,this.ghost,...this.rivals,...(this.cars||[]),...[...(this.remote||new Map()).values()].map(h=>h.o)])if(o){this.scene.remove(o.root);free(o.root)}this.fx.dispose();this.head.removeFromParent();this.head.target.removeFromParent();this.world=this.car=this.ghost=null;this.rivals=[];this.cars=[];this.remote=new Map()}
+  unload(){this.token++;if(!this.world)return;if(!this.car){this.world.dispose();this.world=null;return}this.bits.dispose();for(const d of this.wounds.values())d.dispose();this.world.dispose();for(const o of [this.car,this.ghost,...this.rivals,...(this.cars||[]),...[...(this.remote||new Map()).values()].map(h=>h.o)])if(o){this.scene.remove(o.root);free(o.root)}this.fx.dispose();this.head.removeFromParent();this.head.target.removeFromParent();this.world=this.car=this.ghost=null;this.rivals=[];this.cars=[];this.remote=new Map()}
   draw(dt,{lookBack=false,frozen=false}={}){
     const s=this.s,c=s.car,w=this.world;if(s.dayRate&&w.setTime(s.day))this.relight()
     const r=c.r,rel=c.yaw-r.yaw,night=this.headOn;pose(this.car,{x:c.x,y:c.y,z:c.z,yaw:c.yaw,g:r.g*cos(rel)+r.bank*sin(rel),bank:r.bank*cos(rel),u:frozen?0:c.u,steer:c.steer,lean:c.lean,pitch:c.pitch,roll:c.roll,brakeOn:c.brakeOn,night},dt)
@@ -94,11 +97,19 @@ export class Stage{
     this.cars.forEach((o,i)=>{const q=s.traffic.cars[i],p=q.pos;o.root.visible=q.live&&Number.isFinite(p.x);if(!o.root.visible)return;pose(o,{x:p.x,y:p.y,z:p.z,yaw:p.yaw+q.yawOff,g:p.g*q.dir,bank:p.bank*q.dir,u:frozen?0:q.u,steer:clamp(p.k*q.dir*2.8,-.4,.4),roll:clamp(q.ay*.004,-.04,.04),brakeOn:q.brakeOn,night},dt)})
     for(const [q,{o,tag}] of this.remote)if(o){const p=q.pos;o.root.visible=Number.isFinite(p.x)&&!q.gone;if(!o.root.visible)continue;const e=place(s.t,q.s,0,this.tmp||(this.tmp={})),road=abs(q.n)<s.t.half+3;pose(o,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,g:road?e.g*cos(p.yaw-e.yaw):0,bank:road?e.bank*cos(p.yaw-e.yaw):0,u:frozen?0:q.u,steer:q.steer,lean:q.lean,brakeOn:q.brakeOn,night},dt);const d=o.root.position.distanceTo(this.eye);tag.visible=d>7&&d<220;tag.scale.setScalar(clamp(d*.035,.6,4)).multiply(tag.userData.k)}
     if(this.ghost){const g=s.ghost&&s.lap>0?ghostAt(s.ghost,s.lapTime):null;this.ghost.root.visible=!!g&&Math.hypot(g.x-c.x,g.z-c.z)>3.5;if(g)pose(this.ghost,{...g,u:0},dt)}
-    if(!frozen)this.fx.update(dt,c,this.car,s.t)
+    if(!frozen){this.fx.update(dt,c,this.car,s.t);this.crashes(dt,c,s,ai)}
     this.camera(dt,c,lookBack);const vx=this.vel||(this.vel=new V());vx.set(sin(c.yaw)*c.u+cos(c.yaw)*c.v,0,cos(c.yaw)*c.u-sin(c.yaw)*c.v);w.update(this.eye,this.car.root.position,dt,vx);if(this.speedPass){this.speedPass.enabled=this.view<4&&c.kmh>150;this.speedPass.uniforms.k.value=clamp((c.kmh-150)/250,0,1)*.03}
     this.woods(dt,c);this.gleam();this.reflect()
     if(this.film){const h=w.sun.shadow,u=this.film.uniforms;u.sMap.value=h.map?.depthTexture||null;u.sMat.value=h.matrix;u.lit.value=h.map?u.shaft.value*(1+1.1*(this.wood||0)):0;u.lamp.value.copy(w.dir)}
     if(this.composer)this.composer.render(dt);else this.r.render(this.scene,this.cam)
+  }
+  // Dents follow each car's list of hits; sparks follow whatever is touching.
+  crashes(dt,c,s,ai){
+    const B=this.bits,set=(o,q,u,yaw)=>{o.vx=u*sin(yaw);o.vz=u*cos(yaw);if(q.dents?.length||this.wounds.has(o)){let d=this.wounds.get(o);if(!d)this.wounds.set(o,d=new Damage(o,B));o.root.updateMatrixWorld();d.follow(q)}}
+    set(this.car,c,c.u,c.yaw);this.rivals.forEach((o,i)=>set(o,ai[i],ai[i].u,ai[i].pos.yaw));this.cars.forEach((o,i)=>{const q=s.traffic.cars[i];if(q.live)set(o,q,q.u*q.dir,q.pos.yaw)})
+    if(c.touch){if((c.touch.v>2||c.touch.slide>7)&&!c.water)B.scrape(this.car,c.touch,dt);if(c.touch.slide>9&&c.touch.rail&&(this.scr=(this.scr||0)-dt)<=0){this.scr=.35;let d=this.wounds.get(this.car);if(!d)this.wounds.set(this.car,d=new Damage(this.car,B));if(!d.own)d.prepare();d.scratch(c.touch.f*(.4+Math.random()*.6),c.touch.q,.5,.5,4)}c.touch=null}
+    if((c.health??1)<.55&&Math.random()<dt*(c.health<.38?26:11)){const k=c.health<.38?.12:.55,f=c.d.v.long*.32;this.fx.puff(c.x+sin(c.yaw)*f,c.y+.95,c.z+cos(c.yaw)*f,.4,.22,[k,k,k],[sin(c.yaw)*c.u*.5,1.6,cos(c.yaw)*c.u*.5],-.6,.6)}
+    B.update(dt);this.looseView?.update()
   }
   camera(dt,c,back){
     const cam=this.cam,o=this.car,sp=c.kmh/3.6,v=this.view,hit=c.hit>0?c.hit:0;this.shake=mix(this.shake,min(1,c.rough*.6+hit*1.2+max(0,sp-60)*.0022),min(1,dt*10));const j=()=>(Math.random()-.5)*this.shake*.07
