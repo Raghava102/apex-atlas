@@ -16,7 +16,7 @@ function mats(){
   for(const k in M)M[k].name=k
   return M
 }
-export function setHeadlights(on){const m=mats();m.head.emissiveIntensity=on?5:.5;m.lamp.emissiveIntensity=on?14:1.2}
+export function setHeadlights(on){const m=mats();m.head.emissiveIntensity=on?5:.5;m.lamp.emissiveIntensity=on?14:1.2;beam.value=on?9:.7}
 export const paint=(hex,cheap)=>cheap?new T.MeshStandardMaterial({color:hex,roughness:.3,metalness:.25}):new T.MeshPhysicalMaterial({color:hex,roughness:.38,metalness:.3,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.1})
 // Skin a stack of cross-sections. pick() chooses a material slot per quad.
 function skin(rings,pick,materials,cap=0){
@@ -211,7 +211,7 @@ export function buildProcedural(v,{color,lod=false}={}){
 let flake
 const flakes=()=>{if(flake)return flake;const n=256,d=new Uint8Array(n*n*4);for(let i=0;i<n*n;i++){const a=Math.random()*6.283,r=Math.random()**2*46;d.set([128+cos(a)*r,128+sin(a)*r,250,255],i*4)}flake=new T.DataTexture(d,n,n);flake.wrapS=flake.wrapT=T.RepeatWrapping;flake.needsUpdate=true;flake.generateMipmaps=true;flake.minFilter=T.LinearMipmapLinearFilter;return flake}
 const triplanar=g=>{const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const x=abs(n.getX(i)),y=abs(n.getY(i));u[i*2]=(x>y&&x>.5?p.getZ(i):p.getX(i))*3;u[i*2+1]=(y>.5?p.getZ(i):p.getY(i))*3}g.setAttribute('uv',new T.BufferAttribute(u,2))}
-const shared=new Map()
+const shared=new Map(),names=r=>{const s=new Set();r.traverse(x=>x.isMesh&&s.add(x.material.name));return s}
 // Soften the baked shade so panels in recesses never go fully black.
 const lift=(l,tuck)=>{for(const p of l){if(tuck&&p.name==='tail'){const a=p.geo.attributes.position;for(let i=0;i<a.count;i++)if(a.getZ(i)<0)a.setX(i,a.getX(i)*.89)}const c=p.geo.attributes.color;if(c)for(let i=0;i<c.array.length;i++)c.array[i]=.42+.58*c.array[i]}return l}
 // Number plate and badge, drawn once per vehicle. All names are invented.
@@ -220,16 +220,44 @@ function letters(o,v,ps){
   const pl=ps.find(p=>p.name==='plate');if(!pl)return;const a=pl.geo.attributes.position,b=new T.Box3(),q=new T.Vector3();for(let i=0;i<a.count;i++){q.fromBufferAttribute(a,i);if(q.z<0)b.expandByPoint(q)}if(b.isEmpty())return;const W=b.max.x-b.min.x,H=b.max.y-b.min.y,y=(b.max.y+b.min.y)/2,add=(t,w,h,Y,z,m)=>{const x=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.45,polygonOffset:true,polygonOffsetFactor:-2,...m}));x.rotation.y=PI;x.position.set(0,Y,z);o.body.add(x)}
   const num=[...v.id].reduce((s,c)=>(s*31+c.charCodeAt(0))%900,7)+100
   add(sign(512,128,(g,w,h)=>{g.fillStyle='#ecebe4';g.fillRect(0,0,w,h);g.strokeStyle='#23262b';g.lineWidth=7;g.strokeRect(9,9,w-18,h-18);g.fillStyle='#234a9a';g.fillRect(14,14,46,h-28);g.fillStyle='#17191c';g.font='700 88px Overpass Variable, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(`AP ${num} ${v.id.slice(0,2).toUpperCase()}`,w/2+24,h/2+8,w-100)}),W*.97,H*.94,y,b.min.z-.004)
-  const n=v.name.split(' ')[0].toUpperCase();add(sign(1024,96,(g,w,h)=>{g.fillStyle='#fff';g.font='700 66px Overpass Variable, Arial, sans-serif';g.textBaseline='middle';const L=34,tw=[...n].reduce((s,c)=>s+g.measureText(c).width+L,-L);let x=(w-tw)/2;for(const c of n){g.fillText(c,x,h/2+6);x+=g.measureText(c).width+L}}),.92,.086,b.max.y+.075,b.min.z-.012,{transparent:true,alphaTest:.02,color:0xd9dde0,metalness:.85,roughness:.25,depthWrite:false})
+  const n=v.name.split(' ')[0].toUpperCase();add(sign(1024,96,(g,w,h)=>{g.fillStyle='#fff';g.font='700 66px Overpass Variable, Arial, sans-serif';g.textBaseline='middle';const L=34,tw=[...n].reduce((s,c)=>s+g.measureText(c).width+L,-L);let x=(w-tw)/2;for(const c of n){g.fillText(c,x,h/2+6);x+=g.measureText(c).width+L}}),.74,.069,b.max.y+.07,b.min.z-.012,{transparent:true,alphaTest:.02,color:0xd9dde0,metalness:.85,roughness:.25,depthWrite:false})
+}
+// Skin of a sculpted car. The drawn maps (paint mask, shade, roughness; lamps and
+// second colour; relief) become ordinary textures, so the path tracer sees them too.
+const skins=new Map(),beam={value:.6}
+const pixels=async(n,w,h)=>{const i=new Image();i.src=`/cars/car-${n}.webp`;await i.decode();const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(i,0,0,w,h);return g.getImageData(0,0,w,h)}
+const sheet=(img,srgb)=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').putImageData(img,0,0);const t=new T.CanvasTexture(c);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.anisotropy=8;return t}
+function skinMaps(id,lod){
+  const k=id+(lod?'-lod':'');if(!skins.has(k))skins.set(k,(async()=>{
+    const w=lod?1024:2048,h=w/2,[a,b,n]=await Promise.all(['a','b','n'].map(q=>pixels(id+'-'+q,w,h))),A=a.data,B=b.data,o=new ImageData(w,h),e=new ImageData(w,h),O=o.data,E=e.data
+    for(let i=0;i<A.length;i+=4){const p=A[i]/255,r=A[i+2],t=B[i],l=B[i+1];O[i]=255*max(p,r<60?1:0);O[i+1]=max(8,r);O[i+2]=118*p;O[i+3]=255;E[i]=max(t,l);E[i+1]=max(t*.07,l);E[i+2]=max(t*.035,l);E[i+3]=255}
+    return {a,b,orm:sheet(o),glow:sheet(e,true),relief:sheet(n)}
+  })().catch(()=>{skins.delete(k);return null}));return skins.get(k)
+}
+function skinMaterial(q,color,two,lod){
+  const {width:w,height:h}=q.a,A=q.a.data,B=q.b.data,m=new ImageData(w,h),D=m.data,c=new T.Color(color),t=new T.Color(two??color),dim=c.r+c.g+c.b>2.1?c.multiplyScalar(.74):c,k=x=>[x.getHex()>>16&255,x.getHex()>>8&255,x.getHex()&255],C=k(dim),U=k(t),shade=new Uint8Array(256).map((_,i)=>255*pow(i/255,2/2.2))
+  for(let i=0;i<A.length;i+=4){const p=A[i]/255,g=shade[A[i+1]],y=B[i+2]/255,tl=B[i]/255;for(let e=0;e<3;e++)D[i+e]=(C[e]+(U[e]-C[e])*y)*p+g*(1-p)*(e?1-tl*.93:1+tl*.4);D[i+3]=255}
+  const u={value:.5},mt=new T.MeshPhysicalMaterial({map:sheet(m,true),roughnessMap:q.orm,metalnessMap:q.orm,clearcoatMap:q.orm,roughness:1,metalness:1,clearcoat:1,clearcoatRoughness:.05,normalMap:q.relief,emissiveMap:q.glow,emissive:0xffffff,emissiveIntensity:1,vertexColors:true,envMapIntensity:.9});mt.name='skin';mt.userData.own=mt.map
+  mt.onBeforeCompile=s=>{s.uniforms.uTail=u;s.uniforms.uBeam=beam;s.fragmentShader='uniform float uTail,uBeam;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','vec3 gl=texture2D(emissiveMap,vEmissiveMapUv).rgb;totalEmissiveRadiance=gl.bbb*uBeam+max(gl.r-gl.b,0.)*vec3(1.,.035,.02)*uTail;')};mt.customProgramCacheKey=()=>'car-skin'
+  return {mt,u}
+}
+// Soft contact shade under the floor, where the sun's shadow map is too coarse.
+let shade
+const contact=v=>{
+  if(!shade){const c=document.createElement('canvas');c.width=64;c.height=128;const g=c.getContext('2d'),d=g.createImageData(64,128);for(let j=0;j<128;j++)for(let i=0;i<64;i++){const x=abs(i/31.5-1),y=abs(j/63.5-1);d.data[(j*64+i)*4+3]=205*(1-ss(.62,1,x))*(1-ss(.8,1,y))}g.putImageData(d,0,0);shade={g:new T.PlaneGeometry(1,1).rotateX(-PI/2),m:new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})};shade.g.userData.keep=true;shade.m.name='contact'}
+  const m=new T.Mesh(shade.g,shade.m);m.scale.set(v.wide*1.16,1,v.long*1.07);m.position.y=.025;m.renderOrder=1;return m
 }
 // Vehicle with its Blender model; falls back to the generated one offline.
 export async function loadVehicle(v,{color,lod=false}={}){
   const id=(v.style==='f'||v.style==='b'?v.style:v.id)+(lod?'-lod':''),o=buildProcedural(v,{color,lod:true}),m=mats(),kind=o.wheels[0].kind,[body,wh]=await Promise.all([model(id),model('wheel-'+kind)]);if(!body||!wh)return o
-  if(!shared.has(id))shared.set(id,lift(parts(body),!['f','b','proto'].includes(v.style)));if(!shared.has('w-'+kind))shared.set('w-'+kind,parts(wh));o.body.traverse(x=>{if(x.isMesh)x.geometry.dispose()});o.body.clear();o.rider=null;if(o.bike)for(const w of o.wheels)o.body.add(w.hub)
-  const pick=n=>{const vc=k=>{const id='_'+k;if(!m[id]){m[id]=m[k].clone();m[id].vertexColors=true}return m[id]};if(n==='paint')return o.paint;if(n==='two')return o.two||vc('black');if(n==='tail')return o.tail;if(n==='glass')return v.style==='f'||v.style==='b'?m.glass:lod?m.glass:m.window;if(n==='head')return v.style==='f'||v.style==='b'?m.glass:m.cover;if(n==='lamp')return m.lamp;if(n==='spoke'||n==='rim')return vc(kind==='gold'&&n==='spoke'?'gold':kind==='dark'||kind==='f'?'darkrim':'rim');return m[n]?vc(n):vc('black')}
-  o.paint.vertexColors=true;if(o.two)o.two.vertexColors=true;if(!lod){o.paint.normalMap=flakes();o.paint.normalScale=new T.Vector2(.035,.035);o.paint.metalness=.5;o.paint.roughness=.3;o.paint.clearcoat=1;o.paint.clearcoatRoughness=.07;o.paint.envMapIntensity=1.35}
-  for(const p of shared.get(id)){if(p.name==='paint'&&!p.geo.attributes.uv)triplanar(p.geo);const x=new T.Mesh(p.geo,pick(p.name));p.geo.userData.keep=true;x.castShadow=!['glass','head','lamp'].includes(p.name);x.receiveShadow=!lod;if(p.name==='glass'||p.name==='head')x.renderOrder=2;o.body.add(x)}
+  const drawn=body.getObjectByProperty('isMesh',true)&&names(body).has('skin'),q=drawn?await skinMaps(v.id,lod):null;if(drawn&&!q)return o
+  if(!shared.has(id))shared.set(id,lift(parts(body),!drawn&&!['f','b','proto'].includes(v.style)));if(!shared.has('w-'+kind))shared.set('w-'+kind,parts(wh));o.body.traverse(x=>{if(x.isMesh)x.geometry.dispose()});o.body.clear();o.rider=null;if(o.bike)for(const w of o.wheels)o.body.add(w.hub)
+  const pick=n=>{const vc=k=>{const id='_'+k;if(!m[id]){m[id]=m[k].clone();m[id].vertexColors=true}return m[id]};if(n==='skin')return o.skin;if(n==='paint')return o.paint;if(n==='two')return o.two||vc('black');if(n==='tail')return o.tail;if(n==='glass')return v.style==='f'||v.style==='b'?m.glass:lod?m.glass:m.window;if(n==='head')return v.style==='f'||v.style==='b'?m.glass:m.cover;if(n==='lamp')return m.lamp;if(n==='spoke'||n==='rim')return vc(kind==='gold'&&n==='spoke'?'gold':kind==='dark'||kind==='f'?'darkrim':'rim');return m[n]?vc(n):vc('black')}
+  o.paint.vertexColors=true;if(o.two)o.two.vertexColors=true;if(!lod){if(!drawn)o.paint.normalMap=flakes();o.paint.normalScale=new T.Vector2(.035,.035);o.paint.metalness=.5;o.paint.roughness=.3;o.paint.clearcoat=1;o.paint.clearcoatRoughness=.07;o.paint.envMapIntensity=1.35}
+  if(q){const k=skinMaterial(q,color??v.color,v.two,lod);o.skin=k.mt;o.glow=k.u}
+  for(const p of shared.get(id)){if((p.name==='paint'||p.name==='two')&&!drawn&&!p.geo.attributes.uv)triplanar(p.geo);const x=new T.Mesh(p.geo,pick(p.name));p.geo.userData.keep=true;x.castShadow=!['glass','head','lamp'].includes(p.name);x.receiveShadow=!lod;if(p.name==='glass'||p.name==='head')x.renderOrder=2;o.body.add(x)}
   for(const w of o.wheels){w.spin.clear();const g=new T.Group();for(const p of shared.get('w-'+kind)){p.geo.userData.keep=true;const x=new T.Mesh(p.geo,pick(p.name));x.castShadow=true;x.receiveShadow=!lod;g.add(x)}g.scale.set(w.w,w.r,w.r);if(w.side<0)g.rotation.y=PI;w.spin.add(g)}
+  if(!o.bike)o.root.add(contact(v))
   if(!lod&&!o.bike)letters(o,v,shared.get(id));o.model=true;return o
 }
 // Pose a model from any object with the vehicle's motion values.
@@ -239,5 +267,5 @@ export function pose(o,q,dt){
   else{o.body.rotation.set(-(q.pitch||0),0,q.roll||0)}
   o.spin+=(q.u||0)*dt/o.wheels[0].r
   for(const w of o.wheels){w.spin.rotation.x=o.spin%(2*PI);if(w.front)w.hub.rotation.y=(q.steer||0)*(o.bike?.6:1)}
-  o.tail.emissiveIntensity=q.brakeOn>.05?5:q.night?1.6:.5
+  o.tail.emissiveIntensity=q.brakeOn>.05?5:q.night?1.6:.5;if(o.glow)o.glow.value=q.brakeOn>.05?6:q.night?2.6:.9
 }

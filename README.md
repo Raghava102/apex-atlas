@@ -17,7 +17,7 @@ A browser racing game with 20 original vehicles and 18 routes inspired by real p
 - **Graphics** levels Low, Medium, High and Ultra, chosen automatically per device. Wet-road and paint reflections in the race; true path tracing for garage photos.
 - **Sound** synthesised live: engine firing order and turbo, wind, rain, splashes, leaves, waterfalls, birds, traffic with Doppler.
 
-Rebuild the art with Blender's Python module: `node art/dump.mjs designs.json`, `python art/cars.py designs.json out`, `python art/nature.py out`, `sh art/pack.sh out public/models`.
+Rebuild the art with Blender's Python module: `node art/dump.mjs designs.json`, `python art/body.py designs.json public/cars` (road-car skins), `python art/build.py designs.json out` (road-car bodies), `python art/cars.py designs.json out` (race cars and bikes), `python art/nature.py out`, `sh art/pack.sh out public/models`.
 
 Room tests need a local introducer: `npx peerjs --port 9100 --path /`, then build with `VITE_SIGNAL=127.0.0.1:9100`. Set `NO_ROOMS=1` to skip them.
 

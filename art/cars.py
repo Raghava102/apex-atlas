@@ -240,7 +240,7 @@ def finish(c,name,ratio):
     print('MODEL',name,len(me.polygons),os.path.getsize(os.path.join(OUT,name+'.glb')))
 os.makedirs(OUT,exist_ok=True)
 for c in D['cars']:
-    if ONLY and c['id'] not in ONLY:continue
+    if ONLY and c['id'] not in ONLY or c['style'] not in('f','b','proto'):continue # road cars: body.py + build.py
     for lod in(0,1):
         bpy.ops.wm.read_factory_settings(use_empty=True);MATS.clear()
         if c['style'] not in('f','b'):

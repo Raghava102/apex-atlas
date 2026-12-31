@@ -13,6 +13,14 @@ import {clamp,mix,place} from '../sim/track.js'
 import {ghostAt} from '../sim/session.js'
 const {sin,cos,abs,min,max,PI}=Math,V=T.Vector3
 export const cameras=['Chase','Far chase','Bonnet','Windscreen']
+// Smooth tent-filtered shadows. The stock filter spins its samples per pixel,
+// which shows as a dot pattern on glossy paint.
+{const k='shadowmap_pars_fragment',c=T.ShaderChunk[k],a=c.indexOf('vec2 radius = shadowRadius * texelSize;'),b=c.indexOf(') * 0.2;',a);if(a>0&&b>0)T.ShaderChunk[k]=c.slice(0,a)+`vec2 sU=shadowCoord.xy*shadowMapSize+.5,sB=floor(sU)-.5,sF=sU-floor(sU);sB*=texelSize;
+  vec3 wu=vec3(4.-3.*sF.x,7.,1.+3.*sF.x),wv=vec3(4.-3.*sF.y,7.,1.+3.*sF.y),pu=vec3((3.-2.*sF.x)/wu.x-2.,(3.+sF.x)/wu.y,sF.x/wu.z+2.)*texelSize.x,pv=vec3((3.-2.*sF.y)/wv.x-2.,(3.+sF.y)/wv.y,sF.y/wv.z+2.)*texelSize.y;
+  #define SH(i,j) wu[i]*wv[j]*texture(shadowMap,vec3(sB+vec2(pu[i],pv[j]),shadowCoord.z))
+  shadow=(SH(0,0)+SH(1,0)+SH(2,0)+SH(0,1)+SH(1,1)+SH(2,1)+SH(0,2)+SH(1,2)+SH(2,2))/144.;
+  #undef SH
+`+c.slice(b+8)}
 export class Stage{
   constructor(canvas){
     const r=this.r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.12;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap
@@ -45,7 +53,7 @@ export class Stage{
   // One face of a small cube map per frame keeps the paintwork alive.
   gleam(){
     const c=this.cube;if(!c||!this.car.paint||this.quality<3&&(this.gt=(this.gt||0)+1)%3)return;if(!c.ready){c.coordinateSystem=this.r.coordinateSystem;c.updateCoordinateSystem();c.ready=true}const p=this.car.root.position;c.position.set(p.x,p.y+1,p.z);c.updateMatrixWorld(true);const r=this.r,old=r.getRenderTarget(),v=this.car.root.visible,sh=r.shadowMap.autoUpdate,wx=this.world.weather.items;this.car.root.visible=false;for(const i of wx)i.mesh.visible=false;r.shadowMap.autoUpdate=false;const tm=r.toneMapping;r.toneMapping=T.NoToneMapping;this.world.flora?.simple(true);r.setRenderTarget(c.renderTarget,this.face);r.render(this.scene,c.children[this.face]);this.world.flora?.simple(false);r.toneMapping=tm;r.setRenderTarget(old);r.shadowMap.autoUpdate=sh;this.car.root.visible=v;for(const i of wx)i.mesh.visible=true
-    this.face=(this.face+1)%6;if(this.face===0){c.renderTarget.texture.needsPMREMUpdate=true;if(!this.gleamed){this.gleamed=true;this.car.body.traverse(m=>{if(m.isMesh)for(const q of [].concat(m.material))if(q===this.car.paint||q===this.car.two){q.envMap=c.renderTarget.texture;q.envMapIntensity=1.05;q.needsUpdate=true}})}}
+    this.face=(this.face+1)%6;if(this.face===0){c.renderTarget.texture.needsPMREMUpdate=true;if(!this.gleamed){this.gleamed=true;this.car.body.traverse(m=>{if(m.isMesh)for(const q of [].concat(m.material))if(q===this.car.paint||q===this.car.two||q===this.car.skin){q.envMap=c.renderTarget.texture;q.envMapIntensity=.85;q.needsUpdate=true}})}}
   }
   // Lower the resolution before the frame rate drops too far.
   adapt(ms){if(this.quality===3)return;this.slow=mix(this.slow||16,ms,.03);if(this.slow>27&&this.scale>.5){this.scale-=.1;this.slow=20;this.size()}else if(this.slow<13&&this.scale<1){this.scale=min(1,this.scale+.1);this.slow=18;this.size()}}

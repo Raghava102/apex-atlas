@@ -11,7 +11,7 @@ export class Terrain{
     const t=this.t=track,th=this.th=themes[t.def.theme];this.roam=roam;this.deck=roam?0:th.deck||0;this.R=rng(seedOf(t.id)+(t.reverse?0:0));this.n=noise2(seedOf(t.id)+9);this.dem=dem
     const m=th.flat?1500:this.th.deck?420:dem?460:620;let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0,lo=1/0,hi=-1/0;for(let i=0;i<t.n;i++){x0=min(x0,t.x[i]);x1=max(x1,t.x[i]);z0=min(z0,t.z[i]);z1=max(z1,t.z[i]);lo=min(lo,t.y[i]);hi=max(hi,t.y[i])}
     x0-=m;x1+=m;z0-=m;z1+=m;Object.assign(this,{x0,x1,z0,z1,lo,hi,water:th.water?lo-5.5:null})
-    this.falls=this.pickFalls();const cell=this.cell=max(6,Math.sqrt((x1-x0)*(z1-z0)/[42000,80000,110000][detail])),nx=this.nx=Math.ceil((x1-x0)/cell)+1,nz=this.nz=Math.ceil((z1-z0)/cell)+1,h=this.h=new Float32Array(nx*nz),near=this.near=new Float32Array(nx*nz)
+    const cell=this.cell=max(6,Math.sqrt((x1-x0)*(z1-z0)/[42000,80000,110000][detail])),nx=this.nx=Math.ceil((x1-x0)/cell)+1,nz=this.nz=Math.ceil((z1-z0)/cell)+1,h=this.h=new Float32Array(nx*nz),near=this.near=new Float32Array(nx*nz)
     const st=max(1,floor(t.n/220)),P=[];for(let i=0;i<t.n;i+=st)P.push(t.x[i],t.y[i],t.z[i]);const edge=this.edge=t.half+t.run+cell*1.25,cx=(x0+x1)/2
     // Open views: stretches where the valley side drops away and stays clear.
     this.open=new Float32Array(t.n);this.out=new Int8Array(t.n);if(th.view&&!dem)for(let i=0;i<t.n;i++){const f=-sin(t.yaw[i]);this.open[i]=smooth(.45,.52,fbm(this.n,i*t.ds*.0048+3,7.7,2)*1.33)*smooth(.12,.4,abs(f));this.out[i]=f>0?1:-1}
@@ -19,7 +19,7 @@ export class Terrain{
       const x=x0+i*cell,z=z0+j*cell,[d,q]=nearestDistance(t,x,z);let y
       if(dem)y=dem(x,z);else{let s=0,w=0;for(let k=0;k<P.length;k+=3){const e=(P[k]-x)**2+(P[k+2]-z)**2+60,v=1/(e*e);s+=v*P[k+1];w+=v}y=s/w}
       if(q>=0)y=mix(t.y[q],y,smooth(edge,edge+34,d));const on=q>=0&&d<220?clamp(((x-t.x[q])*cos(t.yaw[q])-(z-t.z[q])*sin(t.yaw[q]))/9,-1,1)*this.out[q]:0,vw=on?this.open[q]*(1-smooth(130,220,d)):0
-      let lk=0;if(th.view&&!dem){const A=(z-(z0+z1)/2)/(z1-z0)*2,B=(x-cx)/(x1-x0)*2;lk=smooth(-.3,.12,A/(hypot(A,B)+.001));lk=max(lk,vw*max(0,on))}
+      let lk=0;if(th.view&&!dem){const A=(z-(z0+z1)/2)/(z1-z0)*2,B=(x-cx)/(x1-x0)*2;lk=smooth(-.34,.16,A/(hypot(A,B)+.42)+.34*(fbm(this.n,x*.0042+3,z*.0042+8)-.45));lk=max(lk,vw*max(0,on))}
       if(th.bank&&!dem){const sd=max(vw*max(0,-on),smooth(-.04,.05,fbm(this.n,x*.006+40,z*.006+11,2)-.375)*(1-vw*max(0,on)))*(1-.85*lk*(on<0&&vw>.5?.3:1));y+=th.bank*sd*smooth(edge-cell*.3,edge+9,d)*(.75+.6*this.n(x*.05,z*.05))}
       y-=vw*max(0,on)*22*smooth(edge-1,edge+48,d);const far=smooth(edge+2,edge+170,d)*(1-vw*max(0,on))*(1-.93*lk);y+=far*th.hill*(fbm(this.n,x*.0036,z*.0036)-.36)*1.5
       if(th.view&&!dem){const k=lk*smooth(14,230+90*this.n(x*.006,z*.006),d);y=mix(y,lo-14,k)}else if(th.water){const u=th===themes.city?1-smooth(60,150,hypot(x-cx-60,z-(z0+z1)/2)):smooth(80,260,(z-(z0+z1)/2)*(t.id==='cape'?-1:1)-(z1-z0)/2+m*.95);y=mix(y,lo-14,u*smooth(edge,edge+70,d))}
@@ -28,9 +28,11 @@ export class Terrain{
     // Weather the land: material slides off slopes steeper than soil can hold,
     // more freely away from the road where nobody has cut a bank.
     if(th.hill>8&&!dem)for(let k=0,mv=1;mv&&k<[50,75,90][detail];k++){mv=0;for(let j=1;j<nz-1;j++){const J=k&1?nz-1-j:j;for(let I=1;I<nx-1;I++){const i=k&1?nx-1-I:I,a=J*nx+i,d=near[a];if(d<edge){for(const o of [a-1,a+1,a-nx,a+nx])if(near[o]>=edge&&h[a]-h[o]>cell*1.05){h[o]=h[a]-cell*1.05;mv=1}continue}const lim=cell*(d<edge+16?1.25:.72);let g=0,b=0;for(const o of [a-1,a+1,a-nx,a+nx]){const e=h[a]-h[o];if(e>g){g=e;b=o}}if(g>lim){const m=(g-lim)*.5;mv=1;h[a]-=m;if(near[b]>=edge)h[b]+=m}}}}
+    // Gullies and buttresses: spurs run downhill, strongest where land is steep.
+    if(th.hill>8&&!dem&&!th.flat){const o=h.slice();for(let j=1;j<nz-1;j++)for(let i=1;i<nx-1;i++){const a=j*nx+i,d=near[a];if(d<edge+9||h[a]<lo-6)continue;const x=x0+i*cell,z=z0+j*cell,gx=(o[a+1]-o[a-1])/(2*cell),gz=(o[a+nx]-o[a-nx])/(2*cell),g=hypot(gx,gz);let r=1-abs(2*this.n(x*.0135+31,z*.0135+4)-1);r=r*r*.7+.3*(1-abs(2*this.n(x*.034+5,z*.034+60)-1));h[a]+=(r-.42)*min(1,g*1.7)*44*smooth(edge+9,edge+75,d)}}
     // Waterfall cliffs go in last so weathering leaves them sharp.
-    if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
-      for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,w=smooth(-30,-10,a)*(1-smooth(60,150,a))*(1-smooth(24,72,abs(b)))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
+    this.falls=this.pickFalls();if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
+      for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,B=abs(b)+26*(this.n(x*.045,z*.045)-.5),w=smooth(-30,-10,a)*(1-smooth(30,150,a+14*(B/40)**2))*(1-smooth(16,84,B))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)*(1-.55*smooth(8,70,B))*(1-.35*smooth(20,120,a))+5*(this.n(x*.06+9,z*.06)-.5)*smooth(9,24,B)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       h[q]=y}
     this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[]
   }
@@ -38,7 +40,7 @@ export class Terrain{
   slope(x,z,o=[0,0]){const e=2.2;o[0]=(this.height(x+e,z)-this.height(x-e,z))/(2*e);o[1]=(this.height(x,z+e)-this.height(x,z-e))/(2*e);return o}
   pickFalls(){
     const t=this.t,o=[],k=this.th.falls||0;if(this.dem||!k)return o
-    for(let q=0;q<k;q++)for(let tr=0;tr<40;tr++){const s=t.len*(q+.35+.4*this.R())/k,side=this.R()<.5?1:-1,d=t.half+t.run+24+this.R()*8,p=place(t,s,side*d);if(nearestDistance(t,p.x,p.z)[0]<d-3)continue;const far=place(t,s,side*(d+45));if(this.th.view&&-sin(p.yaw)*side>.1&&tr<34)continue;if(nearestDistance(t,far.x,far.z)[0]<d+25)continue
+    for(let q=0;q<k;q++)for(let tr=0;tr<600;tr++){const s=t.len*(tr<120?(q+.35+.4*this.R())/k:.04+.92*this.R()),side=this.R()<.5?1:-1,d=t.half+t.run+24+this.R()*8,p=place(t,s,side*d);if(nearestDistance(t,p.x,p.z)[0]<d-3)continue;const far=place(t,s,side*(d+45));if(this.th.view&&-sin(p.yaw)*side>-.05&&tr<9e3)continue;if(nearestDistance(t,far.x,far.z)[0]<d+25||o.some(f=>hypot(f.x-p.x,f.z-p.z)<320))continue;const y=t.y[p.i]-1;if([[45,0],[85,0],[60,45],[60,-45]].some(([a,b])=>{const g=place(t,s,side*(d+a));return this.height(g.x+sin(p.yaw)*b,g.z+cos(p.yaw)*b)<y-(a>60?9:4)}))continue
       o.push({x:p.x,z:p.z,y:t.y[p.i]-1,h:15+this.R()*11,dx:cos(p.yaw)*side,dz:-sin(p.yaw)*side,s,w:4+this.R()*3});break}
     return o
   }

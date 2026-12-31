@@ -72,7 +72,7 @@ export class World{
       s.fragmentShader='varying float vRock;varying vec3 vW;uniform sampler2D rockT,dirtT,cliffN;uniform float uLit;float gRock=0.;vec2 gRv=vec2(0.);'+(ph?'uniform sampler2D photoT;uniform vec4 photoB;':'')+'\n'+s.fragmentShader.replace('#include <map_fragment>',plain?'vec3 ga=vec3(.5);diffuseColor.rgb*=.93+.14*texture2D(map,vMapUv*.11).r;':`
         vec3 wn=normalize(cross(dFdx(vW),dFdy(vW)));wn*=sign(wn.y);float nz=texture2D(dirtT,vW.xz*.013).g*3.2+texture2D(dirtT,vW.xz*.0031+.4).g*3.;
         vec3 ga=texture2D(map,vW.xz*.42).rgb,gb=texture2D(map,vW.xz*.047+.31).rgb;vec3 tf=mix(ga,gb,.35)*(.6+gb.g*9.)*1.75;vec3 dt=mix(texture2D(dirtT,vW.xz*.27).rgb*1.05,tf*.8,.35);
-        gRv=abs(wn.x)>abs(wn.z)?vW.zy:vW.xy;gRv*=.17;vec3 ca=texture2D(rockT,gRv).rgb;float cl=dot(ca,vec3(.33));vec3 ck=mix(vec3(.15,.145,.135),vec3(.42,.39,.35),clamp(cl*4.2+texture2D(rockT,gRv*.21).g*2.-.35,0.,1.));ck=mix(ck,vec3(.09,.115,.045),smoothstep(.0,.03,ca.g-max(ca.r,ca.b))*.55);
+        gRv=abs(wn.x)>abs(wn.z)?vW.zy:vW.xy;gRv*=.17;vec3 ca=texture2D(rockT,gRv).rgb;float cl=dot(ca,vec3(.33));vec3 ck=mix(vec3(.15,.145,.135),vec3(.42,.39,.35),clamp(cl*4.2+texture2D(rockT,gRv*.21).g*2.-.35,0.,1.));ck*=.9+1.2*texture2D(rockT,gRv*.063).g;ck=mix(ck,vec3(.09,.115,.045),smoothstep(.0,.03,ca.g-max(ca.r,ca.b))*.55);
         float litter=smoothstep(.7,1.05,nz*.62)*uLit*.8;float st=1.-wn.y;gRock=smoothstep(.16,.34,st+(nz-1.)*.05+vRock*.12);
         vec3 tone=diffuseColor.rgb/max(.02,dot(diffuseColor.rgb,vec3(.3,.6,.1)));float lm=min(.17,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
         vec3 gd=mix(tf*mix(vec3(1.),tone,.4)*(.4+lm*5.),dt,litter);diffuseColor.rgb=mix(gd,ck*mix(vec3(1.),tone,.35),gRock);`).replace('#include <normal_fragment_maps>',plain?'#include <normal_fragment_maps>':`#include <normal_fragment_maps>
@@ -263,7 +263,7 @@ export class World{
         #include <colorspace_fragment>
       }`})
     this.skyMesh=new T.Mesh(new T.SphereGeometry(100,40,24),m);this.skyMesh.frustumCulled=false;this.skyMesh.renderOrder=-1;this.g.add(this.skyMesh)
-    this.sun=new T.DirectionalLight(0xffffff,3);this.sun.castShadow=true;const s=this.sun.shadow;s.mapSize.set(this.q.shadow,this.q.shadow);const e=this.q.reach;Object.assign(s.camera,{left:-e,right:e,top:e,bottom:-e,near:10,far:520});s.bias=-.0011;s.normalBias=.12;s.intensity=.92
+    this.sun=new T.DirectionalLight(0xffffff,3);this.sun.castShadow=true;const s=this.sun.shadow;s.mapSize.set(this.q.shadow,this.q.shadow);const e=this.q.reach;Object.assign(s.camera,{left:-e,right:e,top:e,bottom:-e,near:10,far:520});s.bias=-.0003;s.normalBias=.12;s.intensity=.92
     this.hemi=new T.HemisphereLight(0xbfd4ff,0x55503f,1);this.g.add(this.sun,this.sun.target,this.hemi);this.scene.fog=new T.FogExp2(0xffffff,this.th.fog*this.season.fog);this.dir=new T.Vector3(0,1,0)
   }
   // Set the scene to a clock time in seconds.
