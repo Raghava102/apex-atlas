@@ -11,7 +11,7 @@ function mats(){
   M.glass=new T.MeshPhysicalMaterial({color:0x0a0e12,roughness:.06,metalness:0,clearcoat:1,envMapIntensity:1.3})
   M.black=s(0x0c0d0f,.62,.1);M.carbon=s(0x17191c,.38,.35);M.tyre=s(0x121212,.88,0);M.rim=s(0x9a9ea4,.28,.9);M.darkrim=s(0x26282c,.35,.8);M.disc=s(0x6a6c70,.35,.9)
   M.chrome=s(0xc9ccd0,.16,1);M.head=s(0xf4f8ff,.15,.1,{emissive:0xdfeaff,emissiveIntensity:.5});M.skin=s(0x1d1f24,.8,0);M.visor=s(0x15110a,.08,.7)
-  M.plate=s(0xe8e8e2,.6,0);M.gold=s(0xb58a3a,.3,.85)
+  M.plate=s(0xe8e8e2,.6,0);M.band=s(0xe8c81c,.7,0);M.gold=s(0xb58a3a,.3,.85)
   M.gap=s(0x030303,.95,0);M.seat=s(0x17181b,.85,0);M.lamp=s(0xffffff,.3,0,{emissive:0xf2f7ff,emissiveIntensity:1.2});M.spoke=M.rim;M.cover=new T.MeshPhysicalMaterial({color:0xdfe6ea,roughness:.04,metalness:0,transparent:true,opacity:.22,clearcoat:1,envMapIntensity:1.4});M.window=new T.MeshPhysicalMaterial({color:0x06090c,roughness:.03,metalness:0,transparent:true,opacity:.62,clearcoat:1,envMapIntensity:1.5})
   for(const k in M)M[k].name=k
   return M
@@ -220,6 +220,8 @@ function letters(o,v,ps){
   const pl=ps.find(p=>p.name==='plate');if(!pl)return;const a=pl.geo.attributes.position,b=new T.Box3(),q=new T.Vector3();for(let i=0;i<a.count;i++){q.fromBufferAttribute(a,i);if(q.z<0)b.expandByPoint(q)}if(b.isEmpty())return;const W=b.max.x-b.min.x,H=b.max.y-b.min.y,y=(b.max.y+b.min.y)/2,add=(t,w,h,Y,z,m)=>{const x=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.45,polygonOffset:true,polygonOffsetFactor:-2,...m}));x.rotation.y=PI;x.position.set(0,Y,z);o.body.add(x)}
   const num=[...v.id].reduce((s,c)=>(s*31+c.charCodeAt(0))%900,7)+100
   add(sign(512,128,(g,w,h)=>{g.fillStyle='#ecebe4';g.fillRect(0,0,w,h);g.strokeStyle='#23262b';g.lineWidth=7;g.strokeRect(9,9,w-18,h-18);g.fillStyle='#234a9a';g.fillRect(14,14,46,h-28);g.fillStyle='#17191c';g.font='700 88px Overpass Variable, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(`AP ${num} ${v.id.slice(0,2).toUpperCase()}`,w/2+24,h/2+8,w-100)}),W*.97,H*.94,y,b.min.z-.004)
+  // The same registration on the nose, where the car carries a plate there.
+  {const f=new T.Box3();for(let i=0;i<a.count;i++){q.fromBufferAttribute(a,i);if(q.z>0)f.expandByPoint(q)}if(!f.isEmpty()){const r=o.body.children[o.body.children.length-1],x=new T.Mesh(new T.PlaneGeometry((f.max.x-f.min.x)*.97,(f.max.y-f.min.y)*.94),r.material);x.position.set(0,(f.max.y+f.min.y)/2,f.max.z+.004);o.body.add(x)}}
   const n=v.name.split(' ')[0].toUpperCase();add(sign(1024,96,(g,w,h)=>{g.fillStyle='#fff';g.font='700 66px Overpass Variable, Arial, sans-serif';g.textBaseline='middle';const L=34,tw=[...n].reduce((s,c)=>s+g.measureText(c).width+L,-L);let x=(w-tw)/2;for(const c of n){g.fillText(c,x,h/2+6);x+=g.measureText(c).width+L}}),.74,.069,b.max.y+.07,b.min.z-.012,{transparent:true,alphaTest:.02,color:0xd9dde0,metalness:.85,roughness:.25,depthWrite:false})
 }
 // Skin of a sculpted car. The drawn maps (paint mask, shade, roughness; lamps and
@@ -230,7 +232,7 @@ const sheet=(img,srgb)=>{const c=document.createElement('canvas');c.width=img.wi
 function skinMaps(id,lod){
   const k=id+(lod?'-lod':'');if(!skins.has(k))skins.set(k,(async()=>{
     const w=lod?1024:2048,h=w/2,[a,b,n]=await Promise.all(['a','b','n'].map(q=>pixels(id+'-'+q,w,h))),A=a.data,B=b.data,o=new ImageData(w,h),e=new ImageData(w,h),O=o.data,E=e.data
-    for(let i=0;i<A.length;i+=4){const p=A[i]/255,r=A[i+2],t=B[i],l=B[i+1];O[i]=255*max(p,r<60?1:0);O[i+1]=max(8,r);O[i+2]=118*p;O[i+3]=255;E[i]=max(t,l);E[i+1]=max(t*.07,l);E[i+2]=max(t*.035,l);E[i+3]=255}
+    for(let i=0;i<A.length;i+=4){const p=A[i]/255,r=A[i+2],t=B[i],l=B[i+1];O[i]=255*max(p,r<60?.55:0);O[i+1]=max(8,r);O[i+2]=118*p;O[i+3]=255;E[i]=max(t,l);E[i+1]=max(t*.07,l);E[i+2]=max(t*.035,l);E[i+3]=255}
     return {a,b,orm:sheet(o),glow:sheet(e,true),relief:sheet(n)}
   })().catch(()=>{skins.delete(k);return null}));return skins.get(k)
 }
@@ -241,6 +243,10 @@ function skinMaterial(q,color,two,lod){
   mt.onBeforeCompile=s=>{s.uniforms.uTail=u;s.uniforms.uBeam=beam;s.fragmentShader='uniform float uTail,uBeam;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','vec3 gl=texture2D(emissiveMap,vEmissiveMapUv).rgb;totalEmissiveRadiance=gl.bbb*uBeam+max(gl.r-gl.b,0.)*vec3(1.,.035,.02)*uTail;')};mt.customProgramCacheKey=()=>'car-skin'
   return {mt,u}
 }
+// Brake caliper: rides on the hub, so it steers but does not spin.
+let calG
+const caliper=(w,lod)=>{if(!calG){const n=10,a0=.95,a1=1.95,p=[],r0=.40,r1=.70;for(let i=0;i<n;i++)for(let k=0;k<1;k++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n,P=(x,r,t)=>[x,Math.sin(t)*r,-Math.cos(t)*r],q=(A,B,C,D)=>p.push(...A,...B,...C,...A,...C,...D);const X=.13,Y=-.18;q(P(X,r0,a),P(X,r0,b),P(X,r1,b),P(X,r1,a));q(P(Y,r1,a),P(X,r1,a),P(X,r1,b),P(Y,r1,b));q(P(Y,r0,b),P(X,r0,b),P(X,r0,a),P(Y,r0,a));if(!i)q(P(Y,r0,a),P(X,r0,a),P(X,r1,a),P(Y,r1,a));if(i===n-1)q(P(X,r0,b),P(Y,r0,b),P(Y,r1,b),P(X,r1,b))}calG=new T.BufferGeometry();calG.setAttribute('position',new T.Float32BufferAttribute(p,3));calG.computeVertexNormals();calG.userData.keep=true}
+  const m=mats();if(!m.caliper)m.caliper=new T.MeshStandardMaterial({color:0xc8201a,roughness:.35,metalness:.2,side:T.DoubleSide,name:'caliper'});const x=new T.Mesh(calG,m.caliper);x.scale.set(w.w*w.side,w.r,w.r);x.castShadow=!lod;return x}
 // Soft contact shade under the floor, where the sun's shadow map is too coarse.
 let shade
 const contact=v=>{
@@ -252,11 +258,11 @@ export async function loadVehicle(v,{color,lod=false}={}){
   const id=(v.style==='f'||v.style==='b'?v.style:v.id)+(lod?'-lod':''),o=buildProcedural(v,{color,lod:true}),m=mats(),kind=o.wheels[0].kind,[body,wh]=await Promise.all([model(id),model('wheel-'+kind)]);if(!body||!wh)return o
   const drawn=body.getObjectByProperty('isMesh',true)&&names(body).has('skin'),q=drawn?await skinMaps(v.id,lod):null;if(drawn&&!q)return o
   if(!shared.has(id))shared.set(id,lift(parts(body),!drawn&&!['f','b','proto'].includes(v.style)));if(!shared.has('w-'+kind))shared.set('w-'+kind,parts(wh));o.body.traverse(x=>{if(x.isMesh)x.geometry.dispose()});o.body.clear();o.rider=null;if(o.bike)for(const w of o.wheels)o.body.add(w.hub)
-  const pick=n=>{const vc=k=>{const id='_'+k;if(!m[id]){m[id]=m[k].clone();m[id].vertexColors=true}return m[id]};if(n==='skin')return o.skin;if(n==='paint')return o.paint;if(n==='two')return o.two||vc('black');if(n==='tail')return o.tail;if(n==='glass')return v.style==='f'||v.style==='b'?m.glass:lod?m.glass:m.window;if(n==='head')return v.style==='f'||v.style==='b'?m.glass:m.cover;if(n==='lamp')return m.lamp;if(n==='spoke'||n==='rim')return vc(kind==='gold'&&n==='spoke'?'gold':kind==='dark'||kind==='f'?'darkrim':'rim');return m[n]?vc(n):vc('black')}
+  const pick=n=>{const vc=k=>{const id='_'+k;if(!m[id]){m[id]=m[k].clone();m[id].vertexColors=true}return m[id]};if(n==='skin')return o.skin;if(n==='paint')return o.paint;if(n==='two')return o.two||vc('black');if(n==='tail')return o.tail;if(n==='suit'||n==='suit2'){const k=n+'M';if(!o[k]){const c=new T.Color(n==='suit'?(color??v.color):(v.two??0x1d1f24));o[k]=new T.MeshStandardMaterial({color:c.multiplyScalar(.82),roughness:.58,metalness:0,vertexColors:true,envMapIntensity:.7})}return o[k]}if(n==='glass')return v.style==='f'||v.style==='b'?m.glass:lod?m.glass:m.window;if(n==='head')return v.style==='f'||v.style==='b'?m.glass:m.cover;if(n==='lamp')return m.lamp;if(n==='spoke'||n==='rim')return vc(kind==='gold'&&n==='spoke'?'gold':kind==='dark'||kind==='f'?'darkrim':'rim');return m[n]?vc(n):vc('black')}
   o.paint.vertexColors=true;if(o.two)o.two.vertexColors=true;if(!lod){if(!drawn)o.paint.normalMap=flakes();o.paint.normalScale=new T.Vector2(.035,.035);o.paint.metalness=.5;o.paint.roughness=.3;o.paint.clearcoat=1;o.paint.clearcoatRoughness=.07;o.paint.envMapIntensity=1.35}
   if(q){const k=skinMaterial(q,color??v.color,v.two,lod);o.skin=k.mt;o.glow=k.u}
   for(const p of shared.get(id)){if((p.name==='paint'||p.name==='two')&&!drawn&&!p.geo.attributes.uv)triplanar(p.geo);const x=new T.Mesh(p.geo,pick(p.name));p.geo.userData.keep=true;x.castShadow=!['glass','head','lamp'].includes(p.name);x.receiveShadow=!lod;if(p.name==='glass'||p.name==='head')x.renderOrder=2;o.body.add(x)}
-  for(const w of o.wheels){w.spin.clear();const g=new T.Group();for(const p of shared.get('w-'+kind)){p.geo.userData.keep=true;const x=new T.Mesh(p.geo,pick(p.name));x.castShadow=true;x.receiveShadow=!lod;g.add(x)}g.scale.set(w.w,w.r,w.r);if(w.side<0)g.rotation.y=PI;w.spin.add(g)}
+  for(const w of o.wheels){w.spin.clear();const g=new T.Group();for(const p of shared.get('w-'+kind)){p.geo.userData.keep=true;const x=new T.Mesh(p.geo,pick(p.name));x.castShadow=true;x.receiveShadow=!lod;g.add(x)}g.scale.set(w.w,w.r,w.r);if(w.side<0)g.rotation.y=PI;w.spin.add(g);if(!o.bike&&kind!=='f')w.hub.add(caliper(w,lod))}
   if(!o.bike)o.root.add(contact(v))
   if(!lod&&!o.bike)letters(o,v,shared.get(id));o.model=true;return o
 }

@@ -83,7 +83,9 @@ def car(c,lod):
         for sg in((1,-1) if p>0 else (1,)):
             x=p*hw*sg;y=.262;z=rz(abs(x),y);r=.046 if len(t['pipes'])>1 else .056;k=16 if lod else 28;m.tube([(x,y,z+.12),(x,y,z+.02),(x,y,z-.030),(x,y,z-.037),(x,y,z-.034),(x,y,z-.02),(x,y,z+.05)],[r*.96,r,r,r*.96,r*.90,r*.88,r*.86],'chrome',k,cap=False);q=np.arange(k)/k*2*np.pi;m.add(np.stack([x+np.cos(q)*r*.88,y+np.sin(q)*r*.88,np.full(k,z+.045)],-1),[tuple(range(k))[::-1]],'gap')
     if not lod:
-        from_y=(b.belt(np.array([.97]))[0]-.135+.30)/2+.01;py=max(.47,from_y);z=min(rz(0,py),rz(.25,py),rz(0,py+.05),rz(0,py-.05));m.block((0,py,z+.004),(.50,.112,.020),'plate');m.block((0,py+.077,z+.006),(.34,.016,.03),'black')
+        from_y=(b.belt(np.array([.97]))[0]-.135+.30)/2+.01;py=max(.47,from_y);z=min(rz(0,py),rz(.25,py),rz(0,py+.05),rz(0,py-.05));m.block((0,py,z+.004),(.50,.112,.020),'plate') if not c['race'] else None;m.block((0,py+.077,z+.006),(.34,.016,.03),'black')
+    if not lod and c['style'] not in('wedge','aero','hyper','mid','proto'):
+        d=np.linspace(0,.14,260);Q=b.eval(d,np.linspace(0,1,160));zq=lambda y:float(Q[np.unravel_index(np.argmin(np.hypot(Q[...,0]-.12,Q[...,1]-y)),Q.shape[:2])][2]);y=.43 if c['style']!='gt' else .30;z=max(zq(y+.04),zq(y-.04));m.block((0,y,z+.004),(.46,.105,.018),'plate')
     # Door mirrors.
     x0=st['roof'][0];x1=st['roof'][1];xm=x0+(x1-x0)*.62+(.02 if st.get('mid') else 0);z=L*(.5-xm);By=float(b.belt(np.array([xm]))[0]);g=b.eval(np.interp([np.interp(-z,-P[:,NV//2,2],u)],b.Uu,b.Ud),np.linspace(0,1,200))[0];wx=float(np.interp(By+.02,g[:,1],g[:,0]))
     for sg in(1,-1):
@@ -102,8 +104,12 @@ def car(c,lod):
         y=dk(.95)+.235;z=-L*.5+.17;wing(hw*.80,y,z,.225,.030,-.13,arch=.015,sweep=.01)
         for sg in(1,-1):m.block((sg*hw*.80,y-.105,z+.012),(.022,.25,.19),'paint',rx=.16);
         wing(hw*.62,dk(.955)+.004,-L*.5+.15,.17,.018,-.05)
+    if t.get('fin'):
+        fz=np.linspace(-L*.5+.30,-L*.5+1.75,12);base=np.array([dk(.5-q/L)-.03 for q in fz]);topy=np.minimum(1.0,np.maximum(base+.02,.72+.30*np.clip((fz[-1]-fz)/.55,0,1)**.7))
+        for sg in(1,-1):m.sheet(np.stack([np.stack([np.full(12,sg*.011),base,fz],-1),np.stack([np.full(12,sg*.007),topy,fz],-1)],1),'paint',out=(sg,0,0))
+        m.sheet(np.stack([np.stack([np.full(12,.007),topy,fz],-1),np.stack([np.full(12,-.007),topy,fz],-1)],1),'paint',out=(0,1,.2))
     if w=='swan':
-        y=1.115 if c['id']!='helix' else 1.085;z=-L*.5+.13;wing(hw*.90,y,z,.30,.034,-.12,'carbon',arch=.012,sweep=.015,ends=.17)
+        y=1.115 if c['id'] not in('helix','sarrus') else 1.085 if c['id']=='helix' else 1.03;z=-L*.5+.13;wing(hw*.90,y,z,.30,.034,-.12,'carbon',arch=.012,sweep=.015,ends=.17)
         for sg in(1,-1):
             x=sg*hw*.40;zd=-L*.5+.42;yd=dk(.5-zd/L)-.03;m.foil([((x,yd,zd),.17,.018,0)],'carbon') if False else None
             a=np.linspace(0,1,10);pz=zd-(zd-z-.03)*(a**1.7);py_=yd+(y+.062-yd)*np.sin(a*np.pi/2)**.9;m.tube([(x,py_[i],pz[i]) for i in range(10)]+[(x,y+.035,z-.01),(x,y+.012,z-.006)],[.030-.012*i for i in a]+[.016,.014],'carbon',10,flat=1.)
@@ -136,7 +142,8 @@ def export(m,name,lod):
     sc.render.engine='CYCLES';sc.cycles.samples=20 if lod else 48;sc.cycles.device='CPU';w=bpy.data.worlds.new('w');sc.world=w;w.light_settings.distance=1.1
     o.select_set(True);bpy.context.view_layer.objects.active=o;bpy.ops.object.bake(type='AO',target='VERTEX_COLORS');bpy.data.objects.remove(g)
     f=os.path.join(OUT,name+'.glb');bpy.ops.export_scene.gltf(filepath=f,use_selection=True,export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_texcoords=True,export_animations=False);print('MODEL',name,len(me.polygons),os.path.getsize(f)//1024,'KB')
-os.makedirs(OUT,exist_ok=True)
-for c in D['cars']:
+if __name__=='__main__':
+  os.makedirs(OUT,exist_ok=True)
+  for c in D['cars']:
     if c['id'] in TRIM and (not ONLY or c['id'] in ONLY):
         for lod in(0,1):export(car(c,lod),c['id']+('-lod' if lod else ''),lod)
