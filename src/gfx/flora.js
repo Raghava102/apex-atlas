@@ -20,7 +20,7 @@ const THRU=`#include <lights_fragment_end>
   float back=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*(max(0.,dot(-normal,directionalLights[0].direction))*.07+back*.16)*THRUSHADOW;
   #endif`
 export class Flora{
-  constructor(w){this.w=w;this.t=w.t;this.S=w.season;this.q=w.q;this.R=rng(seedOf(w.t.id)+31);this.near=new Map();this.at=new T.Vector3(1e9,0,0);this.reach=[18,30,40,58][w.q.level??1];const S=this.S
+  constructor(w){this.w=w;this.t=w.t;this.S=w.season;this.q=w.q;this.R=rng(seedOf(w.t.id)+31);this.near=new Map();this.at=new T.Vector3(1e9,0,0);this.reach=[18,28,34,54][w.q.level??1];const S=this.S
     this.u={uRe:{value:S.leaf?(['blossom','maple'].includes(S.tex)?1:.5):0},uGain:{value:S.tex==='blossom'?6.5:S.tex==='maple'?3.6:3.6},uThin:{value:S.thin},uSnow:w.u.snow,uTime:w.u.time,uWind:w.u.wind,uEye:{value:new T.Vector3()},uFar:{value:this.reach}}}
   tint(kind,c,col){const S=this.S;if(S.leaf&&!kind.startsWith('cedar')){col.set(S.leaf[floor(c*S.leaf.length)%S.leaf.length]);if(this.u.uRe.value<1)col.multiplyScalar(3.4)}else{col.setRGB(1,1,1);if(this.u.uRe.value>0)col.setRGB(.16,.27,.1)}
     if(!S.leaf){const h=(c*7.3)%1;col.setRGB(.8+h*(kind.startsWith('cedar')?.2:.5),.9+((c*13.1)%1)*.2,.6+((c*5.7)%1)*.4)}return col}
@@ -45,7 +45,7 @@ export class Flora{
     this.under();await this.stones();await arrived(...(l.length?['sheet-trees',...new Set(l.flatMap(a=>['bark-'+look[a.k][0],'leaf-'+look[a.k][1]]))]:[]),...(w.th.shrub&&this.q.grass?['sheet-shrubs','reeds']:[]),'dirt','turf','cliff','asphalt')
   }
   // Bushes, ferns and saplings crowding the verge.
-  under(){const w=this.w,t=this.t,th=w.th,k=this.q.grass;if(!k||!th.shrub||w.isDeck||this.S.snow&&this.q.level<1)return;const R=this.R,l=[],W=t.half+(w.land.roam?.9:t.run+.75),n=floor(t.len*th.shrub*[1,4,7,10][this.q.level??1]);
+  under(){const w=this.w,t=this.t,th=w.th,k=this.q.grass;if(!k||!th.shrub||w.isDeck||this.S.snow&&this.q.level<1)return;const R=this.R,l=[],W=t.half+(w.land.roam?.9:t.run+.75),n=floor(t.len*th.shrub*[1,3.2,5.4,9][this.q.level??1]);
     for(let i=0;i<n;i++){const s=R()*t.len,d=W+.1+R()**2.4*(k>.9?22:14),p=place(t,s,d*(R()<.5?-1:1)),r=R(),q=R();if(w.n(p.x*.05,p.z*.05)<.34-.3*th.shrub)continue;if(nearestDistance(t,p.x,p.z)[0]<W)continue;const y=w.height(p.x,p.z);if(th.water&&y<w.lo-3.6)continue;const close=d<W+1.4,kd=close?(r<.75?'fern':'bush3'):r<.34?'fern':r<.6?'bush':r<.8?'bush3':'bush2';l.push({x:p.x,y:y-.1,z:p.z,s:kd==='fern'?.75+q*.85:(close?.45:.65)+q*.75,a:R()*6.28,c:R(),k:kd})}
     this.cards(l,this.card(texture('sheet-shrubs',{srgb:true,repeat:false}),4,4,{shrub:true}),46,this.q.near*1.1,true)}
   // Scanned stones along banks, thickest where the ground rises from the road.
