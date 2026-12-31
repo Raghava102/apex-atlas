@@ -42,7 +42,7 @@ export class UI{
   length(t){const b=buildTrack(t);return b.closed?b.len:b.finish-b.start}
   hit(t){return (this.region==='World'||region(t)===this.region)&&(this.type==='all'||t.type===this.type||(this.type==='circuit'&&t.type==='street'))}
   detail(){
-    const e=$('#detail');if(!e)return;const d=this.d;if(this.region==='Real roads'&&!trackById('real')){e.innerHTML='<header><h2>Real roads</h2></header><p class="about">The game fetches the road line, terrain height and satellite ground from Mapbox when you choose a road, then builds it in 3D.</p>';return}const def=trackById(this.region==='Real roads'?'real':d.track)||trackById('araku'),two=def.type==='road',t=seasonTrack(buildTrack(def,two&&d.rev),d.season),S=seasonById(d.season),v=byId(d.veh),len=this.length(def),up=!d.rev
+    const e=$('#detail');if(!e)return;const d=this.d;if(this.region==='Real roads'&&!trackById('real')){e.innerHTML='<header><h2>Real roads</h2></header><p class="about">The game fetches the road line, terrain height and, where available, satellite ground from Mapbox when you choose a road, then builds it in 3D.</p>';return}const def=trackById(this.region==='Real roads'?'real':d.track)||trackById('araku'),two=def.type==='road',t=seasonTrack(buildTrack(def,two&&d.rev),d.season),S=seasonById(d.season),v=byId(d.veh),len=this.length(def),up=!d.rev
     const ms=modesFor(def);if(!ms.includes(d.mode))d.mode=ms[0];const key=t.key+'|'+d.mode+'|'+v.id,b=d.best[key],rival=['race','duel','endurance','drag'].includes(d.mode),spec=derive(v,d.tunes[v.id]),tg=d.mode==='trial'?targets(profileFor(t,spec).time):null
     const fact=(k,x)=>`<div><dt>${k}</dt><dd>${x}</dd></div>`
     e.innerHTML=`<header><h2>${def.name}</h2><p>${def.place}, ${types[def.type]}</p></header>

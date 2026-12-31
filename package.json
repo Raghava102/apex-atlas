@@ -11,7 +11,9 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@fontsource-variable/overpass": "^6.0.2",
+    "@mapbox/vector-tile": "^3.0.0",
     "mapbox-gl": "^3.37.1",
+    "pbf": "^5.2.1",
     "peerjs": "^1.5.5",
     "three": "^0.188.0",
     "three-gpu-pathtracer": "0.0.28",

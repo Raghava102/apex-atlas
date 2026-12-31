@@ -13,7 +13,7 @@ A browser racing game with 20 original vehicles and 18 routes inspired by real p
 - **Private rooms** for up to 10 drivers: 6-character code or invite link, route, direction, mode, laps, season, start time, class, player limit, contact and lock settings. Players connect directly (WebRTC); PeerJS only introduces them. The host relays, so the room closes when the host leaves.
 - **Free roam** on every map, with open terrain, traffic on roads and 8 places to find per map.
 - **Seasons**: Vasanta, Grishma, Varsha, Sharad, Hemant, Shishira (India) and Haru, Tsuyu, Natsu, Aki, Fuyu (Japan). They change grip, puddles, snow, foliage, light and sound.
-- **Real roads**: choose a preset or two points; the road line, terrain and satellite ground are fetched live from Mapbox. Set `VITE_MAPBOX_TOKEN` to use your own public token.
+- **Real roads**: choose a preset or two points; the road line and terrain are fetched live from Mapbox, with satellite ground when the account allows raster tiles. Set `VITE_MAPBOX_TOKEN` to use your own public token.
 - **Graphics** levels Low, Medium, High and Ultra, chosen automatically per device. Wet-road and paint reflections in the race; true path tracing for garage photos.
 - **Sound** synthesised live: engine firing order and turbo, wind, rain, splashes, leaves, waterfalls, birds, traffic with Doppler.
 
