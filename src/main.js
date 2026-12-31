@@ -38,7 +38,7 @@ class App{
     this.state='load';this.real?.close();this.ui.loading(def.name);this.sound.start();const note=m=>{const e=document.querySelector('#step');if(e)e.textContent=m},wait=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,20)));await wait()
     try{
       const base=buildTrack(def,def.type==='road'&&(room?room.set.rev:d.rev)),t=seasonTrack(base,season),rk=t.key+'|'+v.id;this.gkey=rk;note('Shaping the terrain');await wait();const land=new Terrain(base,{roam:mode==='free',detail:this.stage.q.detail,dem:real?this.realData.dem:null})
-      const ghost=mode==='trial'&&!def.real?this.store.ghost(rk):null,s=new Session(t,v,{mode,tune:d.tunes[v.id],assists:this.assists(),difficulty:d.settings.difficulty,ghost,color:d.colors[v.id],land,traffic:mode==='free'&&(room||d.settings.traffic)&&['road','street'].includes(def.type)?(room?0:12):0,slot:room?room.slot:null,laps:room?room.set.laps:undefined})
+      const ghost=mode==='trial'&&!def.real?this.store.ghost(rk):null,s=new Session(t,v,{mode,tune:d.tunes[v.id],assists:this.assists(),difficulty:d.settings.difficulty,ghost,color:d.colors[v.id],land,traffic:mode==='free'&&(room||d.settings.traffic)&&['road','street'].includes(def.type)?(room?0:12):0,slot:room?room.slot:null,scenery:land,laps:room?room.set.laps:undefined})
       s.units=d.settings.units;s.known=new Set(def.real?[]:d.found[def.id]||[]);const clock=room?room.set.clock:this.clock;if(clock)s.day0=+clock*3600;if(room){s.count=1e9;this.addRemotes(s)}
       let photo=null;if(real&&this.realData.photo){const c=new T.CanvasTexture(this.realData.photo.canvas);c.colorSpace=T.SRGBColorSpace;c.flipY=false;c.anisotropy=8;photo={map:c,box:new T.Vector4(...this.realData.photo.box)}}
       if(!await this.stage.load(s,land,{color:d.colors[v.id],photo,note})||id!==this.run)return
@@ -96,7 +96,7 @@ class App{
     for(const e of s.drain()){
       if(e.type==='count'){h.say(String(e.n),900,'count');S.beep(440)}else if(e.type==='go'){if(s.mode!=='free'){h.say(s.mode==='drag'?'':'Go',800,'count');S.beep(880,.4)}}
       else if(e.type==='foul'){h.say('Red light',2200,'warn');S.beep(180,.5)}else if(e.type==='invalid')h.say('Off the road. Time not counted',1900,'warn')
-      else if(e.type==='contact')S.thud(e.v/20);else if(e.type==='pitin')S.beep(330);else if(e.type==='pitout'){h.say('Go',900,'count');S.beep(660)}else if(e.type==='recover')h.say('Reset',700)
+      else if(e.type==='contact')S.thud(e.v/20);else if(e.type==='pitin')S.beep(330);else if(e.type==='pitout'){h.say('Go',900,'count');S.beep(660)}else if(e.type==='recover')h.say('Reset',700);else if(e.type==='knock')S.thud(Math.min(.5,e.v/60))
       else if(e.type==='found'){const fresh=!s.known.has(e.spot.id);if(fresh){if(!s.t.def.real)this.store.spot(s.t.id,e.spot.id);h.say('Found: '+e.spot.name,2600);S.beep(660,.18);setTimeout(()=>S.beep(990,.3),150);const m=this.stage.world.marks.find(q=>q.id===e.spot.id);if(m)m.m.visible=false}}
       else if(e.type==='lap'){
         const key=s.t.key+'|'+s.mode+'|'+s.d.v.id;let rec=false

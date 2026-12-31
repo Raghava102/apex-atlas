@@ -34,9 +34,14 @@ export class Terrain{
     this.falls=this.pickFalls();if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
       for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,B=abs(b)+26*(this.n(x*.045,z*.045)-.5),w=smooth(-30,-10,a)*(1-smooth(30,150,a+14*(B/40)**2))*(1-smooth(16,84,B))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)*(1-.55*smooth(8,70,B))*(1-.35*smooth(20,120,a))+5*(this.n(x*.06+9,z*.06)-.5)*smooth(9,24,B)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       h[q]=y}
-    this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[];this.outcrops();this.canopy()
+    this.clearRoad();this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[];this.outcrops();this.canopy()
   }
-  height(x,z){const u=clamp((x-this.x0)/this.cell,0,this.nx-1.001),v=clamp((z-this.z0)/this.cell,0,this.nz-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,h=this.h,n=this.nx;return mix(mix(h[j*n+i],h[j*n+i+1],a),mix(h[(j+1)*n+i],h[(j+1)*n+i+1],a),b)}
+  // Height of the land exactly as it is drawn: each cell is two triangles.
+  height(x,z){const u=clamp((x-this.x0)/this.cell,0,this.nx-1.001),v=clamp((z-this.z0)/this.cell,0,this.nz-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,h=this.h,q=j*this.nx+i,A=h[q+1],B=h[q+this.nx];if(a+b<=1)return h[q]+(A-h[q])*a+(B-h[q])*b;const C=h[q+this.nx+1];return C+(B-C)*(1-a)+(A-C)*(1-b)}
+  // Drivable surface near road index i, at offset n: verge first, then land.
+  surface(y,n,x,z){const t=this.t,W=t.half,out=W+min(t.run,1.4)+1,e=abs(n)-W;if(e<=0)return y;const h=e<out-W?-.012-.058*e/(out-W):-.07-1.03*min(1,(abs(n)-out)/2.6);return abs(n)>out+2.6?this.height(x,z):max(y+h,this.height(x,z))}
+  // Land never shows through the tarmac or the verge.
+  clearRoad(){const t=this.t,W=t.half+t.run+1,h=this.h,nx=this.nx;for(let k=0;k<3;k++)for(let s=0;s<t.len;s+=min(3,this.cell/2))for(let q=-W;q<=W+.01;q+=W/5){const p=place(t,s,q),e=this.height(p.x,p.z)-(p.y-this.deck-.24);if(e<=0)continue;const i=floor(clamp((p.x-this.x0)/this.cell,0,nx-1.001)),j=floor(clamp((p.z-this.z0)/this.cell,0,this.nz-1.001))*nx+i;for(const a of [j,j+1,j+nx,j+nx+1])h[a]-=e+.02}}
   slope(x,z,o=[0,0]){const e=2.2;o[0]=(this.height(x+e,z)-this.height(x-e,z))/(2*e);o[1]=(this.height(x,z+e)-this.height(x,z-e))/(2*e);return o}
   pickFalls(){
     const t=this.t,o=[],k=this.th.falls||0;if(this.dem||!k)return o

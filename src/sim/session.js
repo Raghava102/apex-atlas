@@ -1,6 +1,7 @@
 import {derive,vehicles,byId} from './vehicles.js'
 import {clamp,mix,place,speedProfile,rng,seedOf,smooth} from './track.js'
-import {Vehicle,TICK} from './physics.js'
+import {Vehicle,TICK,overlap} from './physics.js'
+import {Loose} from './loose.js'
 import {Traffic} from './traffic.js'
 const {abs,min,max,sign}=Math
 const names=['R. Iyer','M. Sato','L. Moreau','K. Rao','E. Lindqvist','T. Okafor','J. Marchetti','A. Reddy','S. Novak','D. Whitlock']
@@ -31,6 +32,7 @@ class Rival{
     this.u=max(0,this.u+a*dt);this.brakeOn=a<-3?1:0
     const slide=clamp((want-this.n)*1.1,-1,1)*min(3.4,.6+this.u*.09)
     if(this.u>1)this.n+=slide*dt
+    if(this.shove){this.n=clamp(this.n+this.shove*dt,-t.half-t.run+1.1,t.half+t.run-1.1);this.shove*=Math.exp(-3*dt)}
     this.yawOff=this.u>3?Math.atan2(slide,this.u):0
     const ds=this.u*dt/max(.3,1-this.n*this.pos.k);this.s+=ds;this.total+=ds
     if(t.closed&&this.s>=t.len)this.s-=t.len
@@ -41,8 +43,8 @@ class Rival{
 }
 const launch=(d,u)=>{const P=d.kw*900/d.kg/max(8,u);return min(P,d.mu*9.81*(d.split>0&&d.split<1?.95:.72))}
 export class Session{
-  constructor(track,vehicle,{mode='trial',tune,assists,laps,difficulty=1,ghost=null,color,minutes=12,land=null,traffic=0,slot=null,field=0}={}){
-    this.t=track;this.mode=mode;this.d=derive(vehicle,tune);this.land=mode==='free'?land:null;this.car=new Vehicle(track,this.d,assists,this.land);this.net=slot!==null;this.found=new Set();this.traffic=mode==='free'&&traffic?new Traffic(track,traffic):null;this.color=color
+  constructor(track,vehicle,{mode='trial',tune,assists,laps,difficulty=1,ghost=null,color,minutes=12,land=null,traffic=0,slot=null,field=0,scenery=null}={}){
+    this.t=track;this.mode=mode;this.d=derive(vehicle,tune);this.land=mode==='free'?land:null;this.car=new Vehicle(track,this.d,assists,this.land);this.net=slot!==null;this.loose=scenery?new Loose(track,scenery,mode):null;this.found=new Set();this.traffic=mode==='free'&&traffic?new Traffic(track,traffic):null;this.color=color
     this.difficulty=difficulty;this.events=[];this.time=0;this.clock=0;this.state='grid';this.count=mode==='free'?0:mode==='drag'?2.6+rng(Date.now())()*1.2:3.2
     const type=track.def.type;this.laps=mode==='race'?(laps||(track.len>9000?2:3)):Infinity
     this.lap=0;this.lapTime=0;this.valid=true;this.best=null;this.last=null;this.total=0;this.results=null;this.peak=0;this.wrong=0;this.penalty=0
@@ -106,7 +108,7 @@ export class Session{
         if(r.total>=end)r.finished=this.time-(r.total-end)/max(5,r.u)
       }
     }
-    this.collide()
+    this.collide();if(this.loose)this.loose.step(this,dt)
     // Distance covered, counting backwards driving as negative.
     let ds=c.s-this.prev;if(t.closed){if(ds>t.len/2)ds-=t.len;if(ds<-t.len/2)ds+=t.len}
     const before=this.total;this.total+=ds;this.prev=c.s
@@ -173,29 +175,28 @@ export class Session{
     if(this.pit){this.pit.left-=dt;if(this.pit.left<=0){c.fuel=1;c.wear=0;this.stops++;this.pit=null;this.pitted=this.time;this.emit('pitout')}return}
     if(this.inBox&&c.u<1.2&&this.time-(this.pitted??-99)>12){this.pit={left:6,total:6};this.emit('pitin')}
   }
-  bumpTraffic(){const c=this.car;for(const o of this.traffic.cars){if(!o.live)continue;const dx=c.x-o.pos.x,dz=c.z-o.pos.z;if(Math.abs(dx)>6||Math.abs(dz)>6)continue;const s=Math.sin(o.pos.yaw),k=Math.cos(o.pos.yaw),a=dx*s+dz*k,b=dx*k-dz*s,L=(o.d.v.long+this.d.v.long)/2,W=(o.d.v.wide+this.d.v.wide)/2,px=L-abs(a),pz=W-abs(b);if(px<=0||pz<=0)continue;const m=pz<px?[k*sign(b),-s*sign(b),pz]:[s*sign(a),k*sign(a),px],h=c.u;
-    // Running into the back of a car shoves it along; a hard hit makes it pull over.
-    if(px<=pz&&a*o.dir<0&&h>=0&&Math.cos(c.yaw-o.pos.yaw-o.yawOff)>.7){c.x+=m[0]*m[2];c.z+=m[1]*m[2];const rel=h-o.u;if(rel>0){const u=(h*this.d.kg+o.u*o.d.kg)/(this.d.kg+o.d.kg);c.u=u-rel*.06;o.u=u+rel*.06;c.hit=max(c.hit,min(1,rel/14));c.lastImpact=rel*.6;if(rel>1.5)this.emit('contact',{v:rel});if(rel>4&&o.wreck<=0)o.wreck=5}c.sync();continue}
-    c.bump(m[0],m[1],m[2],0);if(abs(h)>3&&o.wreck<=0)o.wreck=5;if(abs(h)>3)this.emit('contact',{v:abs(h)});c.sync()}}
-  collide(){
-    const c=this.car,t=this.t
-    for(const r of this.rivals){
-      if(r.remote){this.nudge(r);continue}
-      let gap=r.s-c.s;if(t.closed){if(gap>t.len/2)gap-=t.len;if(gap<-t.len/2)gap+=t.len}
-      const L=(r.d.v.long+this.d.v.long)/2,W=(r.d.v.wide+this.d.v.wide)/2,dn=r.n-c.n
-      if(abs(gap)>=L||abs(dn)>=W)continue
-      const px=L-abs(gap),pn=W-abs(dn),mr=r.d.kg/(r.d.kg+this.d.kg)
-      if(pn<px){
-        const push=pn*sign(dn||1);c.x-=Math.cos(c.r.yaw)*push*mr;c.z+=Math.sin(c.r.yaw)*push*mr;r.n=clamp(r.n+push*(1-mr),-t.half-t.run+1,t.half+t.run-1);c.v-=sign(dn)*.5*mr;c.sync()
-      }else{
-        const rel=c.u-r.u,j=rel*sign(gap)
-        if(j>0){const imp=rel*1.15;c.u-=imp*mr;r.u=max(0,r.u+imp*(1-mr));c.hit=max(c.hit,min(1,abs(rel)/12));if(abs(rel)>1.5)this.emit('contact',{v:abs(rel)})}
-        r.s+=sign(gap)*px*.3;r.total+=sign(gap)*px*.3
-      }
-    }
+  bumpTraffic(){for(const o of this.traffic.cars)if(o.live)this.crash(o,true)}
+  // Two solid cars. Both are moved clear and share the momentum of the hit.
+  crash(o,traffic){
+    const c=this.car,p=o.pos,t=this.t,oy=p.yaw+(o.yawOff||0),h=overlap(c.x,c.z,c.yaw,this.d.v.long*.49,this.d.v.wide*.49,p.x,p.z,oy,o.d.v.long*.49,o.d.v.wide*.49);if(!h)return
+    const [nx,nz,depth]=h,dir=o.dir||1,m1=this.d.kg,m2=o.d.kg,share=m2/(m1+m2),sy=Math.sin(p.yaw),cy=Math.cos(p.yaw),along=nx*sy+nz*cy,left=nx*cy-nz*sy
+    c.x+=nx*depth*share;c.z+=nz*depth*share;const back=depth*(1-share);const wide=traffic?t.half+2.2:t.half+t.run-1;o.n=clamp(o.n-left*back,-wide,wide);const ds=-along*back;o.s=t.closed?(o.s+ds+t.len)%t.len:clamp(o.s+ds,0,t.len-1);if(o.total!==undefined)o.total+=ds
+    const S=Math.sin(c.yaw),C=Math.cos(c.yaw),vx=c.u*S+c.v*C,vz=c.u*C-c.v*S,ou=o.u*dir,vn=(vx-ou*sy)*nx+(vz-ou*cy)*nz
+    if(vn<0){const j=-1.14*vn/(1/m1+1/m2),dv=j/m1,e=-vn;c.contact(nx,nz,(c.x+p.x)/2,(c.z+p.z)/2);c.hit=max(c.hit,min(1,e/12));c.lastImpact=max(c.lastImpact||0,e*.6)
+      const ax=vx+nx*dv,az=vz+nz*dv;c.u=ax*S+az*C;c.v=(ax*C-az*S)*.8;c.w+=clamp(((p.x-c.x)*nz-(p.z-c.z)*nx)*e*.05,-1,1);o.u=max(0,o.u-j/m2*along*dir);o.shove=clamp((o.shove||0)-left*j/m2,-5,5)
+      if(e>2.6){const f=(c.x-p.x)*Math.sin(oy)+(c.z-p.z)*Math.cos(oy),q=(c.x-p.x)*Math.cos(oy)-(c.z-p.z)*Math.sin(oy),L=o.d.v.long/2,W=o.d.v.wide/2;(o.dents||(o.dents=[])).push({f:clamp(f,-L,L),q:clamp(q,-W,W),il:-(nx*Math.cos(oy)-nz*Math.sin(oy)),fw:-(nx*Math.sin(oy)+nz*Math.cos(oy)),d:clamp((e-2.2)*.0125,0,.34),v:e})}
+      if(e>1.5)this.emit('contact',{v:e});if(traffic&&e>4&&o.wreck<=0)o.wreck=5}
+    place(t,o.s,o.n,p);c.sync()
   }
+  // Rivals are solid to each other too: the one behind lifts, both make room.
+  separate(){
+    const l=this.rivals,t=this.t;for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j];if(a.remote||b.remote)continue;const h=overlap(a.pos.x,a.pos.z,a.pos.yaw+a.yawOff,a.d.v.long*.5,a.d.v.wide*.5,b.pos.x,b.pos.z,b.pos.yaw+b.yawOff,b.d.v.long*.5,b.d.v.wide*.5);if(!h)continue
+      const sy=Math.sin(a.pos.yaw),cy=Math.cos(a.pos.yaw),al=h[0]*sy+h[1]*cy,lf=h[0]*cy-h[1]*sy,lim=t.half+t.run-1.1;for(const [o,k] of [[a,.5],[b,-.5]]){o.n=clamp(o.n+lf*h[2]*k,-lim,lim);const ds=al*h[2]*k;o.s+=ds;o.total+=ds;if(t.closed)o.s=(o.s+t.len)%t.len}
+      if(Math.abs(al)>.6){const [f,r]=al>0?[a,b]:[b,a];r.u=min(r.u,f.u)}for(const o of [a,b])place(t,o.s,o.n,o.pos)}
+  }
+  collide(){for(const r of this.rivals)r.remote?this.nudge(r):this.crash(r);this.separate()}
   // Another player's car: each machine moves only its own.
-  nudge(o){const c=this.car,p=o.pos;if(!o.solid||!Number.isFinite(p.x))return;const dx=c.x-p.x,dz=c.z-p.z;if(Math.abs(dx)>6||Math.abs(dz)>6)return;const s=Math.sin(p.yaw),k=Math.cos(p.yaw),a=dx*s+dz*k,b=dx*k-dz*s,px=(o.d.v.long+this.d.v.long)/2-abs(a),pz=(o.d.v.wide+this.d.v.wide)/2-abs(b);if(px<=0||pz<=0)return;const m=pz<px?[k*sign(b),-s*sign(b),pz*.5]:[s*sign(a),k*sign(a),px*.5],ov=o.u*(a===0?0:1),vx=c.u*Math.sin(c.yaw)-ov*s,vz=c.u*Math.cos(c.yaw)-ov*k,vn=vx*m[0]+vz*m[1];c.x+=m[0]*m[2];c.z+=m[1]*m[2];if(vn<0){const j=-vn*.6;c.u+=j*(m[0]*Math.sin(c.yaw)+m[1]*Math.cos(c.yaw));c.v+=j*(m[0]*Math.cos(c.yaw)-m[1]*Math.sin(c.yaw));if(vn<-1.5)this.emit('contact',{v:-vn});c.hit=max(c.hit,min(1,-vn/12))}c.sync()}
+  nudge(o){const c=this.car,p=o.pos;if(!o.solid||!Number.isFinite(p.x))return;const m=overlap(c.x,c.z,c.yaw,this.d.v.long*.49,this.d.v.wide*.49,p.x,p.z,p.yaw,o.d.v.long*.49,o.d.v.wide*.49);if(!m)return;const S=Math.sin(c.yaw),C=Math.cos(c.yaw),vx=c.u*S+c.v*C-o.u*Math.sin(p.yaw),vz=c.u*C-c.v*S-o.u*Math.cos(p.yaw),vn=vx*m[0]+vz*m[1];c.x+=m[0]*m[2]*.55;c.z+=m[1]*m[2]*.55;if(vn<0){const j=-vn*.6;c.contact(m[0],m[1],(c.x+p.x)/2,(c.z+p.z)/2);c.u+=j*(m[0]*S+m[1]*C);c.v+=j*(m[0]*C-m[1]*S);if(vn<-1.5)this.emit('contact',{v:-vn});c.hit=max(c.hit,min(1,-vn/12))}c.sync()}
   // Put the car back on the road where it left it. Costs time, never distance.
   recover(){
     if(this.state!=='run'||this.pit)return false

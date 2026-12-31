@@ -13,18 +13,21 @@ export class Vehicle{
   spawn(s,n=0,speed=0){
     const p=place(this.t,s,n);this.x=p.x;this.z=p.z;this.y=p.y;this.yaw=p.yaw;this.s=((s%this.t.len)+this.t.len)%this.t.len;this.n=n;this.i=p.i
     this.u=speed;this.v=0;this.w=0;this.ax=0;this.ay=0;this.steer=0;this.rpm=this.d.idle;this.gear=0;this.cut=0;this.boost=0;this.lean=0;this.brakeOn=0;this.gas=0
-    this.slipF=this.slipR=0;this.spin=0;this.hit=0;this.off=false;this.rough=0;this.reverse=false;this.pitch=0;this.roll=0;this.launch=false
+    this.slipF=this.slipR=0;this.spin=0;this.hit=0;this.off=false;this.rough=0;this.reverse=false;this.health=1;this.dents=[];this.repaired=(this.repaired||0)+1;this.down=0;this.touch=null;this.edge=0;this.over=0;this.pitch=0;this.roll=0;this.launch=false
     if(speed)this.gear=this.idealGear(speed)
     this.sync();return this
   }
   idealGear(u){let g=0;const w=this.d.red*Math.PI/30*this.d.r;while(g<this.d.ratios.length-1&&u*this.d.ratios[g]>w*.9)g++;return g}
   sync(){project(this.t,this.x,this.z,this.i,this.r);const r=this.r;this.i=r.i;this.s=r.s;this.n=r.n;this.y=r.y
     if(this.land)this.ground(r)}
-  // Off the road in free roam the car follows the land itself.
+  // Off the road in free roam the car stands on the land itself: the ground is
+  // felt under all four corners, so no wheel ever sinks into a slope.
   ground(r){
     const t=this.t,L=this.land;if((this.tk=(this.tk||0)+1)%24===0&&abs(this.n)>t.half+4){const [d,i]=nearestDistance(t,this.x,this.z,3);if(i>=0&&d<abs(this.n)-3)project(t,this.x,this.z,i,r),this.i=r.i,this.s=r.s,this.n=r.n}
-    const w=smooth(t.half+t.run*.5+.4,t.half+t.run+3.4,abs(this.n));if(w<=0)return;const g=L.slope(this.x,this.z,this.gr||(this.gr=[0,0])),sy=sin(r.yaw),cy=cos(r.yaw)
-    r.g=mix(r.g,clamp(g[0]*sy+g[1]*cy,-1,1),w);r.bank=mix(r.bank,clamp(-(g[0]*cy-g[1]*sy),-1,1),w);r.kv*=1-w;this.y=r.y=mix(r.y,L.height(this.x,this.z)+.03,w)
+    const w=smooth(t.half-.6,t.half+.5,abs(this.n));if(w<=0)return;const a=this.d.wb/2,c=this.d.bike?.12:this.d.v.wide/2-.12,sy=sin(this.yaw),cy=cos(this.yaw),ry=sin(r.yaw),rc=cos(r.yaw),H=(f,l)=>{const dx=sy*f+cy*l,dz=cy*f-sy*l,al=dx*ry+dz*rc,la=dx*rc-dz*ry,n=this.n+la;return L.surface(r.y+al*r.g-la*r.bank,n,this.x+dx,this.z+dz)},A=H(a,c),B=H(a,-c),C=H(-a,c),D=H(-a,-c),m=H(0,0)
+    const gf=clamp((A+B-C-D)/(4*a),-1.2,1.2),gl=clamp((A+C-B-D)/(4*c),-1.2,1.2),rel=this.yaw-r.yaw,cr=cos(rel),sr=sin(rel);let y=(A+B+C+D)/4;y=max(y,m,max(A-gf*a-gl*c,B-gf*a+gl*c,C+gf*a-gl*c,D+gf*a+gl*c)-.06)
+    // Turn body-axis slopes back into road axes, the form the rest of the model uses.
+    r.g=mix(r.g,gf*cr-gl*sr,w);r.bank=mix(r.bank,-(gf*sr+gl*cr),w);r.kv*=1-w;this.y=r.y=mix(r.y,y+.02,w)
   }
   get kmh(){return hypot(this.u,this.v)*3.6}
   get beta(){return abs(this.u)>3?atan2(this.v,abs(this.u)):0}
@@ -38,6 +41,8 @@ export class Vehicle{
   }
   step(input,dt=TICK){
     const d=this.d,t=this.t,r=this.r,A=this.assists,kg=d.kg*(1+.04*this.fuel-.04)
+    // A bike that has gone down slides to a stop, then is picked up.
+    if(this.down>0){this.down-=dt;input={brake:this.u>1?.5:.2};if(this.down<=0){this.down=0;this.u=min(this.u,3)}}
     let gas=clamp(input.gas||0,0,1),brk=clamp(input.brake||0,0,1),hand=clamp(input.hand||0,0,1)
     const speed=hypot(this.u,this.v),mu=this.surface(),q=.5*t.rho*this.u*abs(this.u),down=abs(q)*d.cla
     // Holding brake at a standstill selects reverse.
@@ -65,7 +70,7 @@ export class Vehicle{
     const target=max(this.gear===0||this.reverse?slipRpm:d.idle,wheelRpm*(1+this.spin*.25))
     this.rpm+=(min(target,d.red*1.01)-this.rpm)*min(1,dt*22)
     this.gas+=(gas-this.gas)*min(1,dt*(gas>this.gas?14:22));this.boost+=((gas>.5?1:0)-this.boost)*min(1,dt*(d.curve==='turbo'?2.2:20))
-    let drive=this.cut>0||this.reverse?0:wheelForce(d,max(0,this.u),this.gear,this.gas,t.rho)*(d.curve==='turbo'?.68+.32*this.boost:1)
+    let drive=this.cut>0||this.reverse?0:wheelForce(d,max(0,this.u),this.gear,this.gas,t.rho)*(.7+.3*(this.health??1))*(d.curve==='turbo'?.68+.32*this.boost:1)
     if(this.reverse)drive=-min(kg*3.2,d.peak*3/d.r)*revGas*(this.u>-9?1:0)
     if(input.limit&&this.u>input.limit)drive=0
     if(gas<.05&&!this.reverse&&d.curve!=='none')drive-=clamp(this.u,0,1)*kg*(d.cls==='formula'?1.5:.7)*this.rpm/d.red
@@ -118,7 +123,7 @@ export class Vehicle{
     this.yaw+=this.w*dt
     this.x+=(u*sin(this.yaw)+v*cos(this.yaw))*dt;this.z+=(u*cos(this.yaw)-v*sin(this.yaw))*dt
     this.sync();this.land?this.world(dt):this.walls(dt)
-    this.lean+=(clamp(atan(this.ay/G),-1.12,1.12)-this.lean)*min(1,dt*7)
+    this.lean+=((this.down>.35?1.38*sign(this.lean||1):clamp(atan(this.ay/G),-1.12,1.12))-this.lean)*min(1,dt*7)
     this.pitch+=(clamp(-this.ax*.0032,-.05,.05)-this.pitch)*min(1,dt*9);this.roll+=(clamp(this.ay*.0042,-.06,.06)-this.roll)*min(1,dt*9)
     this.rough=(this.off?1:abs(this.n)>t.half-.2?.5:0)*clamp(speed/25,0,1)
     if(this.hit>0)this.hit-=dt
@@ -128,29 +133,47 @@ export class Vehicle{
   world(dt){
     const L=this.land,l=this.d.v.long*.32,r=this.d.v.wide*.5;this.water=L.water!==null&&this.y<L.water-.15
     if(this.water){this.soak+=dt;this.y=max(this.y,L.water-.75)}else this.soak=0
-    for(const q of this.d.bike?[0]:[l,0,-l]){const h=L.hit(this.x+sin(this.yaw)*q,this.z+cos(this.yaw)*q,r);if(h)this.bump(h[0],h[1],h[2],q)}
-    const m=25,ox=this.x<L.x0+m?1:this.x>L.x1-m?-1:0,oz=this.z<L.z0+m?1:this.z>L.z1-m?-1:0;if(ox||oz){const n=hypot(ox,oz);this.edge=1;this.bump(ox/n,oz/n,.05,0)}else this.edge=0
+    for(const q of this.d.bike?[0]:[l,0,-l]){const h=L.hit(this.x+sin(this.yaw)*q,this.z+cos(this.yaw)*q,r);if(h){this.contact(h[0],h[1],this.x+sin(this.yaw)*q-h[0]*r,this.z+cos(this.yaw)*q-h[1]*r);this.bump(h[0],h[1],h[2],q);}}
+// The map ends in a hard line that no speed can cross.
+    const m=30,X=clamp(this.x,L.x0+m,L.x1-m),Z=clamp(this.z,L.z0+m,L.z1-m);if(X!==this.x||Z!==this.z){const ox=X-this.x,oz=Z-this.z,n=hypot(ox,oz);this.bump(ox/n,oz/n,n,0);this.sync();this.over=(this.over||0)+dt}else this.over=0
+    this.edge=clamp(1-(min(this.x-L.x0,L.x1-this.x,this.z-L.z0,L.z1-this.z)-m)/110,0,1)
   }
   bump(nx,nz,depth,arm){
     this.x+=nx*depth;this.z+=nz*depth;const vx=this.u*sin(this.yaw)+this.v*cos(this.yaw),vz=this.u*cos(this.yaw)-this.v*sin(this.yaw),vn=vx*nx+vz*nz;if(vn>=0)return
     const k=-vn*1.18,ax=vx+nx*k,az=vz+nz*k;this.hit=max(this.hit,min(1,-vn/14));this.lastImpact=-vn;const f=max(.5,1-(-vn)*.015);this.u=(ax*sin(this.yaw)+az*cos(this.yaw))*f;this.v=(ax*cos(this.yaw)-az*sin(this.yaw))*f;this.w=this.w*.6+clamp(arm*(nx*cos(this.yaw)-nz*sin(this.yaw))*-vn*.12,-1.6,1.6)
   }
-  // Barriers sit beyond the verge. Glancing hits scrape, square hits stop you.
+  // Barriers sit beyond the verge and meet the nearest corner of the car, at
+  // whatever angle it arrives. Glancing hits scrape, square hits stop you.
   walls(){
-    const t=this.t,r=this.r,lim=t.half+t.run-this.d.v.wide/2
+    const t=this.t,r=this.r,rel=this.yaw-r.yaw,l=this.d.v.long*.48,w=this.d.v.wide/2,reach=abs(sin(rel))*l+abs(cos(rel))*w,lim=t.half+t.run-reach
+    // A road that ends is closed off across its full width.
+    if(!t.closed){const e=this.i<=1?-1:this.i>=t.n-2?1:0;if(e){const q=e<0?0:t.n-1,a=((this.x-t.x[q])*sin(t.yaw[q])+(this.z-t.z[q])*cos(t.yaw[q]))*e+abs(cos(rel))*l+abs(sin(rel))*w;if(a>0){const nx=-sin(t.yaw[q])*e,nz=-cos(t.yaw[q])*e;this.contact(nx,nz,this.x-nx*l,this.z-nz*l);this.bump(nx,nz,a,0);project(t,this.x,this.z,this.i,this.r);this.s=this.r.s;this.n=this.r.n}}}
     if(abs(this.n)<=lim)return
     const side=sign(this.n),vx=this.u*sin(this.yaw)+this.v*cos(this.yaw),vz=this.u*cos(this.yaw)-this.v*sin(this.yaw)
     let tan=vx*sin(r.yaw)+vz*cos(r.yaw),nor=(vx*cos(r.yaw)-vz*sin(r.yaw))
     const over=abs(this.n)-lim;this.x-=cos(r.yaw)*over*side;this.z+=sin(r.yaw)*over*side;this.n=lim*side
+    // The corner that touched, in car axes: forward f, left q.
+    const f=l*(sign(sin(rel))*side||1),q=w*(sign(cos(rel))*side||1);this.touch={f,q,nx:-cos(r.yaw)*side,nz:sin(r.yaw)*side,v:max(0,nor*side),slide:abs(tan),rail:1}
     if(nor*side<=0)return
-    const impact=abs(nor);this.hit=max(this.hit,min(1,impact/14));this.lastImpact=impact
+    const impact=abs(nor);this.hit=max(this.hit,min(1,impact/14));this.lastImpact=impact;this.harm(f,q,-side*cos(rel),-side*sin(rel),impact)
     nor*=-.22;tan*=max(.35,1-impact*.028)
     const nx=tan*sin(r.yaw)+nor*cos(r.yaw),nz=tan*cos(r.yaw)-nor*sin(r.yaw)
     // Turn the nose along the barrier so the car can drive away.
     const along=abs(Math.atan2(sin(this.yaw-r.yaw),cos(this.yaw-r.yaw)))<Math.PI/2?r.yaw:r.yaw+Math.PI
-    const err=Math.atan2(sin(along-this.yaw),cos(along-this.yaw));this.yaw+=err*min(.5,.08+impact*.03);this.w*=.4
+    const err=Math.atan2(sin(along-this.yaw),cos(along-this.yaw));this.yaw+=err*min(.5,.08+impact*.03)*(1-.8*min(1,over*4));this.w*=.4
     this.u=nx*sin(this.yaw)+nz*cos(this.yaw);this.v=nx*cos(this.yaw)-nz*sin(this.yaw)
   }
+  // World-space touch point to car axes, for damage and sparks.
+  contact(nx,nz,px,pz){const dx=px-this.x,dz=pz-this.z,sy=sin(this.yaw),cy=cos(this.yaw),l=this.d.v.long/2,w=this.d.v.wide/2;let f=dx*sy+dz*cy,q=dx*cy-dz*sy;f=clamp(f,-l,l);q=clamp(q,-w,w);const vx=this.u*sy+this.v*cy,vz=this.u*cy-this.v*sy,v=max(0,-(vx*nx+vz*nz));this.touch={f,q,nx,nz,v,slide:abs(vx*nz-vz*nx)};this.harm(f,q,nx*cy-nz*sy,nx*sy+nz*cy,v)}
+  // Bodywork gives way above about 3 m/s. Heavy damage costs power and grip.
+  // il, if: direction the metal is pushed, in car axes (left, forward).
+  harm(f,q,il,fw,v){if(v<2.6)return;const d=clamp((v-2.2)*.0125,0,.34);(this.dents||(this.dents=[])).push({f,q,il,fw,d,v});this.health=max(.25,(this.health??1)-(v-2.6)*.0125);if(this.d.bike&&v>9)this.down=1.7}
+}
+// Overlap of two rectangles on the ground: the shortest push that frees a from b.
+export function overlap(ax,az,ay,al,aw,bx,bz,by,bl,bw){
+  const dx=ax-bx,dz=az-bz;if(dx*dx+dz*dz>(al+bl+2)**2)return null;let best=null;const S=[sin(ay),cos(ay)],Q=[sin(by),cos(by)]
+  for(const [x,z] of [[S[0],S[1]],[S[1],-S[0]],[Q[0],Q[1]],[Q[1],-Q[0]]]){const d=dx*x+dz*z,r=al*abs(S[0]*x+S[1]*z)+aw*abs(S[1]*x-S[0]*z)+bl*abs(Q[0]*x+Q[1]*z)+bw*abs(Q[1]*x-Q[0]*z),p=r-abs(d);if(p<=0)return null;if(!best||p<best[2])best=d<0?[-x,-z,p]:[x,z,p]}
+  return best
 }
 // A driver for tests, the menu backdrop and cool-down laps: steers toward the
 // racing line and follows a speed profile using ordinary control inputs.
