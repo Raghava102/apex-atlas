@@ -1,13 +1,14 @@
 import {G,RHO,wheelForce,airPower} from './vehicles.js'
-import {clamp,mix,place,project} from './track.js'
+import {clamp,mix,place,project,smooth,nearestDistance} from './track.js'
+import {puddleAt} from './seasons.js'
 const {sin,cos,abs,min,max,sqrt,atan2,atan,hypot,sign}=Math
 export const TICK=1/120
 export const assistsDefault={abs:true,tcs:true,stability:true,auto:true}
 // Two-axle vehicle model: slip-angle tyres, load transfer, downforce, engine
 // torque through real ratios. No steering is ever added by the road itself.
 export class Vehicle{
-  constructor(track,spec,assists={}){
-    this.t=track;this.d=spec;this.assists={...assistsDefault,...assists};this.r={};this.wear=0;this.fuel=1;this.spawn(track.start,0)
+  constructor(track,spec,assists={},land=null){
+    this.t=track;this.land=land;this.splash=0;this.soak=0;this.puddle=0;this.d=spec;this.assists={...assistsDefault,...assists};this.r={};this.wear=0;this.fuel=1;this.spawn(track.start,0)
   }
   spawn(s,n=0,speed=0){
     const p=place(this.t,s,n);this.x=p.x;this.z=p.z;this.y=p.y;this.yaw=p.yaw;this.s=((s%this.t.len)+this.t.len)%this.t.len;this.n=n;this.i=p.i
@@ -17,7 +18,14 @@ export class Vehicle{
     this.sync();return this
   }
   idealGear(u){let g=0;const w=this.d.red*Math.PI/30*this.d.r;while(g<this.d.ratios.length-1&&u*this.d.ratios[g]>w*.9)g++;return g}
-  sync(){project(this.t,this.x,this.z,this.i,this.r);const r=this.r;this.i=r.i;this.s=r.s;this.n=r.n;this.y=r.y}
+  sync(){project(this.t,this.x,this.z,this.i,this.r);const r=this.r;this.i=r.i;this.s=r.s;this.n=r.n;this.y=r.y
+    if(this.land)this.ground(r)}
+  // Off the road in free roam the car follows the land itself.
+  ground(r){
+    const t=this.t,L=this.land;if((this.tk=(this.tk||0)+1)%24===0&&abs(this.n)>t.half+4){const [d,i]=nearestDistance(t,this.x,this.z,3);if(i>=0&&d<abs(this.n)-3)project(t,this.x,this.z,i,r),this.i=r.i,this.s=r.s,this.n=r.n}
+    const w=smooth(t.half+t.run*.5+.4,t.half+t.run+3.4,abs(this.n));if(w<=0)return;const g=L.slope(this.x,this.z,this.gr||(this.gr=[0,0])),sy=sin(r.yaw),cy=cos(r.yaw)
+    r.g=mix(r.g,clamp(g[0]*sy+g[1]*cy,-1,1),w);r.bank=mix(r.bank,clamp(-(g[0]*cy-g[1]*sy),-1,1),w);r.kv*=1-w;this.y=r.y=mix(r.y,L.height(this.x,this.z)+.03,w)
+  }
   get kmh(){return hypot(this.u,this.v)*3.6}
   get beta(){return abs(this.u)>3?atan2(this.v,abs(this.u)):0}
   shiftUp(){if(this.gear<this.d.ratios.length-1&&this.cut<=0){this.gear++;this.cut=this.d.shift}}
@@ -25,7 +33,7 @@ export class Vehicle{
   // Grip under the car, from the surface it is standing on.
   surface(){
     const e=abs(this.n)-this.t.half,g=this.t.grip*(1-.24*this.wear)
-    this.off=e>.35
+    this.off=e>.35;if(this.land)return e>.35?g*mix(.86,.66,clamp((e-.35)/2,0,1)):g
     return e>.35?g*(this.t.def.theme==='salt'?.92:mix(.8,.56,clamp((e-.35)/1.5,0,1))):e>0?g*.97:g
   }
   step(input,dt=TICK){
@@ -92,7 +100,8 @@ export class Vehicle{
     if(lockF)fyF*=.3;if(lockR)fyR*=.42;if(spinR)fyR*=.55;if(spinF)fyF*=.45
     // Road shape and air.
     const rel=this.yaw-r.yaw,crossSlope=r.bank,along=-G*(r.g*cos(rel)-0),side=G*(crossSlope*cos(rel)+r.g*sin(rel))
-    const drag=q*d.cda+(this.off&&t.def.theme!=='salt'?kg*(speed>1?1.9:0)*sign(this.u):0)+.012*kg*G*clamp(this.u,-1,1)
+    const wetR=t.season?t.season.wet:0;this.puddle=wetR>.3&&!this.off&&abs(this.n)<t.half?puddleAt(this.s,this.n,t.half)*wetR:0;if(this.water)this.puddle=1
+    const drag=q*d.cda+(this.puddle>.2?kg*this.puddle*min(1.6,speed*.045)*sign(this.u):0)+(this.water?kg*2.6*clamp(this.u,-1,1):0)+(this.off&&t.def.theme!=='salt'?kg*(speed>1?(this.land?.55:1.9):0)*sign(this.u):0)+.012*kg*G*clamp(this.u,-1,1)
     const fx=fxR+fxF*cos(st)-fyF*sin(st)-drag,fy=fyR+fyF*cos(st)+fxF*sin(st)
     const ax=fx/kg+along*clamp(speed/.4+gas+revGas,0,1),ay=fy/kg+side*clamp(speed/3,0,1)
     this.ax+=(clamp(fx/kg,-70,40)-this.ax)*min(1,dt*14);this.ay+=(fy/kg-this.ay)*min(1,dt*14)
@@ -108,12 +117,23 @@ export class Vehicle{
     this.u=u;this.v=v;this.w=clamp(w,-5,5)
     this.yaw+=this.w*dt
     this.x+=(u*sin(this.yaw)+v*cos(this.yaw))*dt;this.z+=(u*cos(this.yaw)-v*sin(this.yaw))*dt
-    this.sync();this.walls(dt)
+    this.sync();this.land?this.world(dt):this.walls(dt)
     this.lean+=(clamp(atan(this.ay/G),-1.12,1.12)-this.lean)*min(1,dt*7)
     this.pitch+=(clamp(-this.ax*.0032,-.05,.05)-this.pitch)*min(1,dt*9);this.roll+=(clamp(this.ay*.0042,-.06,.06)-this.roll)*min(1,dt*9)
     this.rough=(this.off?1:abs(this.n)>t.half-.2?.5:0)*clamp(speed/25,0,1)
     if(this.hit>0)this.hit-=dt
     if(!Number.isFinite(this.x+this.z+this.u+this.v+this.w+this.yaw))this.spawn(this.s||0,0)
+  }
+  // Trees, buildings, water and the edge of the map in free roam.
+  world(dt){
+    const L=this.land,l=this.d.v.long*.32,r=this.d.v.wide*.5;this.water=L.water!==null&&this.y<L.water-.15
+    if(this.water){this.soak+=dt;this.y=max(this.y,L.water-.75)}else this.soak=0
+    for(const q of this.d.bike?[0]:[l,0,-l]){const h=L.hit(this.x+sin(this.yaw)*q,this.z+cos(this.yaw)*q,r);if(h)this.bump(h[0],h[1],h[2],q)}
+    const m=25,ox=this.x<L.x0+m?1:this.x>L.x1-m?-1:0,oz=this.z<L.z0+m?1:this.z>L.z1-m?-1:0;if(ox||oz){const n=hypot(ox,oz);this.edge=1;this.bump(ox/n,oz/n,.05,0)}else this.edge=0
+  }
+  bump(nx,nz,depth,arm){
+    this.x+=nx*depth;this.z+=nz*depth;const vx=this.u*sin(this.yaw)+this.v*cos(this.yaw),vz=this.u*cos(this.yaw)-this.v*sin(this.yaw),vn=vx*nx+vz*nz;if(vn>=0)return
+    const k=-vn*1.18,ax=vx+nx*k,az=vz+nz*k;this.hit=max(this.hit,min(1,-vn/14));this.lastImpact=-vn;const f=max(.5,1-(-vn)*.015);this.u=(ax*sin(this.yaw)+az*cos(this.yaw))*f;this.v=(ax*cos(this.yaw)-az*sin(this.yaw))*f;this.w=this.w*.6+clamp(arm*(nx*cos(this.yaw)-nz*sin(this.yaw))*-vn*.12,-1.6,1.6)
   }
   // Barriers sit beyond the verge. Glancing hits scrape, square hits stop you.
   walls(){

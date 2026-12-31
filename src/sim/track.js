@@ -77,9 +77,10 @@ function fromPoints(def,ds){
   return {x,y:blur(y,10,true),z}
 }
 const cache=new Map()
+export const forget=id=>{for(const k of [...cache.keys()])if(k===id||k===id+'-r')cache.delete(k)}
 export function buildTrack(def,reverse=false){
   const key=def.id+(reverse?'-r':'');if(cache.has(key))return cache.get(key)
-  const closed=!!def.pts,ds0=4,raw=closed?fromPoints(def,ds0):fromSegments(def.segs,ds0)
+  const closed=!!def.pts,ds0=4,raw=closed?fromPoints(def,ds0):def.path?{x:def.path.x.slice(),y:def.path.y.slice(),z:def.path.z.slice()}:fromSegments(def.segs,ds0)
   let {x,y,z}=raw;const n=x.length
   if(reverse){x=x.slice().reverse();y=y.slice().reverse();z=z.slice().reverse()
     if(closed)for(const a of [x,y,z]){const l=a[n-1];a.copyWithin(1,0,n-1);a[0]=l}}

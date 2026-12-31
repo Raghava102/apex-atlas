@@ -1,0 +1,60 @@
+import {rng,seedOf,clamp,mix,smooth,place,nearestDistance} from './track.js'
+import {themes} from './themes.js'
+const {sin,cos,PI,abs,max,min,floor,hypot}=Math
+export function noise2(seed){const R=rng(seed),p=Array.from({length:4096},R),h=(x,y)=>p[((x*73856093)^(y*19349663))&4095]
+  return (x,y)=>{const i=floor(x),j=floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return mix(mix(h(i,j),h(i+1,j),a),mix(h(i,j+1),h(i+1,j+1),a),b)}}
+export const fbm=(n,x,y,o=4)=>{let s=0,a=.5;for(let i=0;i<o;i++){s+=a*n(x,y);x=x*2.03+7.1;y=y*2.03+3.7;a*=.5}return s}
+const sights={india:['Chai stall','Hill temple','Coffee grove','Old milestone','Banyan circle','Valley view','Stone well','Prayer flags'],japan:['Small shrine','Vending lay-by','Stone lantern','Torii gate','Tea terrace','Bridge view','Hot-spring steam','Bamboo stand'],world:['Viewpoint','Old barn','Picnic ground','Marker stone','Chapel ruin','Quiet lay-by','Orchard','Radio mast']}
+// The land around a road, shared by physics and drawing.
+export class Terrain{
+  constructor(track,{roam=false,detail=1,dem=null}={}){
+    const t=this.t=track,th=this.th=themes[t.def.theme];this.roam=roam;this.deck=roam?0:th.deck||0;this.R=rng(seedOf(t.id)+(t.reverse?0:0));this.n=noise2(seedOf(t.id)+9);this.dem=dem
+    const m=th.flat?1500:this.th.deck?420:dem?460:620;let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0,lo=1/0,hi=-1/0;for(let i=0;i<t.n;i++){x0=min(x0,t.x[i]);x1=max(x1,t.x[i]);z0=min(z0,t.z[i]);z1=max(z1,t.z[i]);lo=min(lo,t.y[i]);hi=max(hi,t.y[i])}
+    x0-=m;x1+=m;z0-=m;z1+=m;Object.assign(this,{x0,x1,z0,z1,lo,hi,water:th.water?lo-5.5:null})
+    this.falls=this.pickFalls();const cell=this.cell=max(6,Math.sqrt((x1-x0)*(z1-z0)/[42000,80000,110000][detail])),nx=this.nx=Math.ceil((x1-x0)/cell)+1,nz=this.nz=Math.ceil((z1-z0)/cell)+1,h=this.h=new Float32Array(nx*nz),near=this.near=new Float32Array(nx*nz)
+    const st=max(1,floor(t.n/220)),P=[];for(let i=0;i<t.n;i+=st)P.push(t.x[i],t.y[i],t.z[i]);const edge=this.edge=t.half+t.run+cell*1.25,cx=(x0+x1)/2
+    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+      const x=x0+i*cell,z=z0+j*cell,[d,q]=nearestDistance(t,x,z);let y
+      if(dem)y=dem(x,z);else{let s=0,w=0;for(let k=0;k<P.length;k+=3){const e=(P[k]-x)**2+(P[k+2]-z)**2+60,v=1/(e*e);s+=v*P[k+1];w+=v}y=s/w}
+      if(q>=0)y=mix(t.y[q],y,smooth(edge,edge+34,d))
+      const far=smooth(edge+2,edge+170,d);y+=far*th.hill*(fbm(this.n,x*.0036,z*.0036)-.36)*1.5
+      for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx;y+=f.h*smooth(-1,7,a)*(1-smooth(60,150,a))*(1-smooth(26,70,abs(b)))*smooth(edge,edge+8,d);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
+      if(th.water){const u=th===themes.city?1-smooth(60,150,hypot(x-cx-60,z-(z0+z1)/2)):smooth(80,260,(z-(z0+z1)/2)*(t.id==='cape'?-1:1)-(z1-z0)/2+m*.95);y=mix(y,lo-14,u*smooth(edge,edge+70,d))}
+      h[j*nx+i]=y-this.deck-.35-(d<edge?.35:0);near[j*nx+i]=d
+    }
+    this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[]
+  }
+  height(x,z){const u=clamp((x-this.x0)/this.cell,0,this.nx-1.001),v=clamp((z-this.z0)/this.cell,0,this.nz-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,h=this.h,n=this.nx;return mix(mix(h[j*n+i],h[j*n+i+1],a),mix(h[(j+1)*n+i],h[(j+1)*n+i+1],a),b)}
+  slope(x,z,o=[0,0]){const e=2.2;o[0]=(this.height(x+e,z)-this.height(x-e,z))/(2*e);o[1]=(this.height(x,z+e)-this.height(x,z-e))/(2*e);return o}
+  pickFalls(){
+    const t=this.t,o=[],k=this.th.falls||0;if(this.dem||!k)return o
+    for(let q=0;q<k;q++)for(let tr=0;tr<40;tr++){const s=t.len*(q+.35+.4*this.R())/k,side=this.R()<.5?1:-1,d=t.half+t.run+24+this.R()*8,p=place(t,s,side*d);if(nearestDistance(t,p.x,p.z)[0]<d-3)continue;const far=place(t,s,side*(d+45));if(nearestDistance(t,far.x,far.z)[0]<d+25)continue
+      o.push({x:p.x,z:p.z,y:t.y[p.i]-1,h:15+this.R()*11,dx:cos(p.yaw)*side,dz:-sin(p.yaw)*side,s,w:4+this.R()*3});break}
+    return o
+  }
+  plant(detail){
+    const t=this.t,th=this.th,R=this.R;if(!th.density)return;const circuit=['circuit','street','endurance'].includes(t.def.type),W=t.half+t.run,clear=W+(circuit?6:2.2),n=floor(min(9000,t.len*.42*th.density*[.5,1,1.35][detail]))
+    for(let i=0;i<n;i++){const s=R()*t.len,side=R()<.5?-1:1,o=clear+R()**1.9*(circuit?130:95),p=place(t,s,side*o),r=[R(),R(),R(),R()],[q]=nearestDistance(t,p.x,p.z);if(q<clear-1)continue;if(this.falls.some(f=>hypot(p.x-f.x+f.dx*5,p.z-f.z+f.dz*5)<13))continue;const y=this.height(p.x,p.z);if(th.water&&y<this.lo-3.5)continue
+      const rock=th.tree==='rock',sc=rock?.4+r[0]*1.6:.75+r[0]*.75;this.trees.push({x:p.x,y:y-.15,z:p.z,s:sc,a:r[1]*6.28,c:r[2],kind:th.mixTree&&r[3]<.3?th.mixTree:th.tree})}
+  }
+  build(detail){
+    const t=this.t,R=this.R,kind=this.th.build,W=t.half+t.run,placed=[]
+    for(let i=0;i<[600,1100,1400][detail];i++){const s=R()*t.len,side=R()<.5?-1:1,w=9+R()*(kind==='tower'?20:12),l=9+R()*(kind==='tower'?20:12),o=W+4+max(w,l)*.72+R()**2*(kind==='tower'?190:150),p=place(t,s,side*o),rad=hypot(w,l)/2,h=kind==='tower'?18+R()**2.2*125:kind==='riviera'?9+R()*17:8+R()**2*42,q=[R(),R(),R(),R(),R()];if(nearestDistance(t,p.x,p.z)[0]<W+2.5+rad)continue
+      if(placed.some(q=>hypot(q[0]-p.x,q[1]-p.z)<(q[2]+rad)*.82))continue;const y=this.height(p.x,p.z);if(this.th.water&&y<this.lo-3)continue;placed.push([p.x,p.z,rad]);this.buildings.push({x:p.x,y,z:p.z,w,h,l,yaw:p.yaw,side,road:t.y[p.i],q})}
+    this.trees=this.trees.filter(a=>!this.buildings.some(b=>hypot(a.x-b.x,a.z-b.z)<hypot(b.w,b.l)/2+2))
+  }
+  collide(){const put=(x,z,r,o)=>{for(let i=floor((x-r)/20);i<=floor((x+r)/20);i++)for(let j=floor((z-r)/20);j<=floor((z+r)/20);j++){const k=i+','+j;if(!this.grid.has(k))this.grid.set(k,[]);this.grid.get(k).push(o)}}
+    for(const a of this.trees){const r=(a.kind==='rock'?.85:.34)*a.s;put(a.x,a.z,r,{x:a.x,z:a.z,r})}for(const b of this.buildings)put(b.x,b.z,hypot(b.w,b.l)/2,b)}
+  // Deepest contact between a circle and trees or buildings: [nx, nz, depth].
+  hit(x,z,r){
+    let best=null;const l=this.grid.get(floor(x/20)+','+floor(z/20));if(!l)return null
+    for(const o of l){if(o.r){const dx=x-o.x,dz=z-o.z,d=hypot(dx,dz)||.01,p=o.r+r-d;if(p>0&&(!best||p>best[2]))best=[dx/d,dz/d,p]}
+      else{const c=cos(o.yaw),s=sin(o.yaw),dx=x-o.x,dz=z-o.z,a=dx*c-dz*s,b=dx*s+dz*c,px=o.w/2+r-abs(a),pz=o.l/2+r-abs(b);if(px>0&&pz>0){const m=px<pz?[Math.sign(a)*c,-Math.sign(a)*s,px]:[Math.sign(b)*s,Math.sign(b)*c,pz];if(!best||m[2]>best[2])best=m}}}
+    return best
+  }
+  discover(){
+    const t=this.t,R=rng(seedOf(t.id)+77),set=t.def.place.includes('India')?sights.india:t.def.place.includes('Japan')?sights.japan:sights.world,o=this.falls.map((f,i)=>({id:'w'+i,name:'Waterfall',x:f.x-f.dx*12,z:f.z-f.dz*12,kind:'fall'}));let k=0
+    for(let tr=0;tr<900&&o.length<8;tr++){const s=t.len*((k+R())/8),d=(t.half+t.run+14+R()*(tr>500?60:110))*(R()<.5?-1:1),p=place(t,s,d);if(p.x<this.x0+60||p.x>this.x1-60||p.z<this.z0+60||p.z>this.z1-60)continue;const g=this.slope(p.x,p.z),y=this.height(p.x,p.z);if(hypot(...g)>.3||this.water!==null&&y<this.water+1||this.hit(p.x,p.z,4)||nearestDistance(t,p.x,p.z)[0]<t.half+8||o.some(q=>hypot(q.x-p.x,q.z-p.z)<60))continue;o.push({id:'s'+k,name:set[k%set.length],x:p.x,z:p.z,kind:'sight',n:k});k++}
+    for(const q of o)q.y=this.height(q.x,q.z);return o
+  }
+}

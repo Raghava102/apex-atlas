@@ -1,6 +1,7 @@
 import {derive,vehicles,byId} from './vehicles.js'
 import {clamp,mix,place,speedProfile,rng,seedOf,smooth} from './track.js'
 import {Vehicle,TICK} from './physics.js'
+import {Traffic} from './traffic.js'
 const {abs,min,max,sign}=Math
 const names=['R. Iyer','M. Sato','L. Moreau','K. Rao','E. Lindqvist','T. Okafor','J. Marchetti','A. Reddy','S. Novak','D. Whitlock']
 export const DAY=86400
@@ -40,15 +41,17 @@ class Rival{
 }
 const launch=(d,u)=>{const P=d.kw*900/d.kg/max(8,u);return min(P,d.mu*9.81*(d.split>0&&d.split<1?.95:.72))}
 export class Session{
-  constructor(track,vehicle,{mode='trial',tune,assists,laps,difficulty=1,ghost=null,color,minutes=12}={}){
-    this.t=track;this.mode=mode;this.d=derive(vehicle,tune);this.car=new Vehicle(track,this.d,assists);this.color=color
+  constructor(track,vehicle,{mode='trial',tune,assists,laps,difficulty=1,ghost=null,color,minutes=12,land=null,traffic=0,slot=null,field=0}={}){
+    this.t=track;this.mode=mode;this.d=derive(vehicle,tune);this.land=mode==='free'?land:null;this.car=new Vehicle(track,this.d,assists,this.land);this.net=slot!==null;this.found=new Set();this.traffic=mode==='free'&&traffic?new Traffic(track,traffic):null;this.color=color
     this.difficulty=difficulty;this.events=[];this.time=0;this.clock=0;this.state='grid';this.count=mode==='free'?0:mode==='drag'?2.6+rng(Date.now())()*1.2:3.2
     const type=track.def.type;this.laps=mode==='race'?(laps||(track.len>9000?2:3)):Infinity
     this.lap=0;this.lapTime=0;this.valid=true;this.best=null;this.last=null;this.total=0;this.results=null;this.peak=0;this.wrong=0;this.penalty=0
     this.ref=profileFor(track,this.d).time;this.ghost=ghost;this.rec=[];this.recAt=0;this.stuck=0;this.react=null;this.foul=false
     this.day0=track.def.time*3600;this.dayRate=mode==='endurance'?DAY/(minutes*60):0;this.duration=minutes*60;this.pit=null;this.stops=0
     this.rivals=[];const start=track.start
-    if(mode==='race'||mode==='endurance')this.grid(7)
+    if(slot!==null&&mode==='race'){const [s,n]=this.slot(slot);this.car.spawn(s,n)}
+    else if(slot!==null){const s=(track.closed?track.len-60:start)-0+(track.closed?-1:1)*slot*9;this.car.spawn(s,(slot%2?1:-1)*min(track.half*.45,2.6))}
+    else if(mode==='race'||mode==='endurance')this.grid(7)
     else if(mode==='duel'){this.grid(1)}
     else if(mode==='drag'){this.lane=-track.half/2;this.car.spawn(start,this.lane);this.addRivals(1,()=>[start,track.half/2])}
     else this.car.spawn(track.closed?(track.len-60):start-30,track.closed?track.line[0]:0)
@@ -67,10 +70,8 @@ export class Session{
       r.name=names[i];r.total=this.t.closed?s:s;r.react=.18+R()*.25;this.rivals.push(r)
     }
   }
-  grid(k){
-    const t=this.t,off=min(t.half*.45,2.6),slot=i=>[(t.closed?0:t.start)-12-i*9*(t.closed?1:.0)-(t.closed?0:i*9),i%2?off:-off]
-    this.addRivals(k,i=>slot(i));const [s,n]=slot(k);this.car.spawn(s,n)
-  }
+  slot(i){const t=this.t,off=min(t.half*.45,2.6);return t.closed?[-12-i*9,i%2?off:-off]:[t.start-8-(i>>1)*6.5,i%2?off:-off]}
+  grid(k){this.addRivals(k,i=>this.slot(i));const [s,n]=this.slot(k);this.car.spawn(s,n)}
   emit(type,data){this.events.push({type,...data})}
   drain(){const e=this.events;this.events=[];return e}
   get day(){return (this.day0+this.time*this.dayRate)%DAY}
@@ -78,7 +79,7 @@ export class Session{
   get progress(){const t=this.t;return t.closed?clamp((this.total-(max(1,this.lap)-1)*t.len)/t.len,0,1):clamp((this.car.s-t.start)/(t.finish-t.start),0,1)}
   step(input,dt=TICK){
     const t=this.t,c=this.car
-    if(this.state==='done'){c.step({steer:input.steer,brake:c.u>14?.5:0,gas:c.u>14||t.closed===false?0:.12},dt);if(t.closed===false&&c.u<14&&c.u>.5)c.step({brake:.3},dt);this.clock+=dt;for(const r of this.rivals)r.step(dt,true,[],true);return}
+    if(this.state==='done'){c.step({steer:input.steer,brake:c.u>14?.5:0,gas:c.u>14||t.closed===false?0:.12},dt);if(t.closed===false&&c.u<14&&c.u>.5)c.step({brake:.3},dt);this.clock+=dt;for(const r of this.rivals)r.step(dt,true,[],true);if(this.net)this.results.list=this.table();return}
     this.clock+=dt
     if(this.state==='grid'){
       const before=Math.ceil(this.count);this.count-=dt
@@ -93,6 +94,8 @@ export class Session{
     this.time+=dt
     if(this.mode==='endurance')this.pitwork(input,dt)
     c.step(this.pit?{hand:1}:input,dt)
+    if(this.traffic){this.traffic.step(dt,c);this.bumpTraffic()}
+    if(this.land){for(const q of this.land.spots)if(!this.found.has(q.id)&&Math.hypot(q.x-c.x,q.z-c.z)<11){this.found.add(q.id);this.emit('found',{spot:q,count:this.found.size})}if(c.soak>2.2){c.soak=0;this.recover()}}
     const others=[{s:c.s,n:c.n,u:c.u,d:this.d},...this.rivals]
     for(const r of this.rivals){
       const go=this.mode!=='drag'||this.time>r.react
@@ -144,14 +147,18 @@ export class Session{
     this.emit('lap',{time,valid:ok,record,lap:this.lap,rec:record?this.bestRec:null})
     if(this.mode==='race'&&this.lap>=this.laps){this.finishTime=this.time-(this.lapTime-time);this.finish()}
   }
-  finish(){
-    if(this.state==='done')return
-    this.state='done';const t=this.t,row=(name,r)=>({name,...r}),list=[]
-    const end=t.closed?this.laps*t.len:t.finish
+  // Standings from what each driver has done so far.
+  table(){
+    const t=this.t,row=(name,r)=>({name,...r}),list=[],end=t.closed?this.laps*t.len:t.finish
     list.push(row('You',{you:true,veh:this.d.v.name,time:this.finishTime??null,dist:this.total,stops:this.stops}))
-    for(const r of this.rivals){const left=max(0,end-r.total),pace=this.mode==='endurance'?null:r.finished??this.time+left/max(8,this.total>0?r.total/max(1,this.time):20);list.push(row(r.name,{veh:r.d.v.name,time:pace,dist:r.total,stops:r.stops}))}
+    for(const r of this.rivals){const left=max(0,end-r.total),pace=this.mode==='endurance'?null:r.remote?(r.gone&&r.finished===null?Infinity:r.finished??1e6+left):r.finished??this.time+left/max(8,this.total>0?r.total/max(1,this.time):20);list.push(row(r.name,{veh:r.d.v.name,time:pace,dist:r.total,stops:r.stops}))}
     if(this.mode==='endurance')list.sort((a,b)=>b.dist-a.dist);else list.sort((a,b)=>a.time-b.time)
     if(this.mode==='drag'&&this.foul){const me=list.find(r=>r.you);list.splice(list.indexOf(me),1);list.push(me)}
+    return list
+  }
+  finish(){
+    if(this.state==='done')return
+    this.state='done';const t=this.t,list=this.table()
     const pos=list.findIndex(r=>r.you)+1
     this.results={mode:this.mode,pos,list,time:this.mode==='trial'?this.last:this.finishTime,valid:this.mode==='trial'?this.lastValid:true,best:this.best,peak:this.peak,foul:this.foul,
       react:this.react,et:this.mode==='drag'?this.finishTime-this.et0:null,trap:this.trap,laps:t.closed?max(0,Math.floor(this.total/t.len)):null,dist:this.total,stops:this.stops,
@@ -166,9 +173,11 @@ export class Session{
     if(this.pit){this.pit.left-=dt;if(this.pit.left<=0){c.fuel=1;c.wear=0;this.stops++;this.pit=null;this.pitted=this.time;this.emit('pitout')}return}
     if(this.inBox&&c.u<1.2&&this.time-(this.pitted??-99)>12){this.pit={left:6,total:6};this.emit('pitin')}
   }
+  bumpTraffic(){const c=this.car;for(const o of this.traffic.cars){if(!o.live)continue;const dx=c.x-o.pos.x,dz=c.z-o.pos.z;if(Math.abs(dx)>6||Math.abs(dz)>6)continue;const s=Math.sin(o.pos.yaw),k=Math.cos(o.pos.yaw),a=dx*s+dz*k,b=dx*k-dz*s,L=(o.d.v.long+this.d.v.long)/2,W=(o.d.v.wide+this.d.v.wide)/2,px=L-abs(a),pz=W-abs(b);if(px<=0||pz<=0)continue;const m=pz<px?[k*sign(b),-s*sign(b),pz]:[s*sign(a),k*sign(a),px],h=c.u;c.bump(m[0],m[1],m[2],0);if(abs(h)>3){o.wreck=5;this.emit('contact',{v:abs(h)})}c.sync()}}
   collide(){
     const c=this.car,t=this.t
     for(const r of this.rivals){
+      if(r.remote){this.nudge(r);continue}
       let gap=r.s-c.s;if(t.closed){if(gap>t.len/2)gap-=t.len;if(gap<-t.len/2)gap+=t.len}
       const L=(r.d.v.long+this.d.v.long)/2,W=(r.d.v.wide+this.d.v.wide)/2,dn=r.n-c.n
       if(abs(gap)>=L||abs(dn)>=W)continue
@@ -182,10 +191,12 @@ export class Session{
       }
     }
   }
+  // Another player's car: each machine moves only its own.
+  nudge(o){const c=this.car,p=o.pos;if(!o.solid||!Number.isFinite(p.x))return;const dx=c.x-p.x,dz=c.z-p.z;if(Math.abs(dx)>6||Math.abs(dz)>6)return;const s=Math.sin(p.yaw),k=Math.cos(p.yaw),a=dx*s+dz*k,b=dx*k-dz*s,px=(o.d.v.long+this.d.v.long)/2-abs(a),pz=(o.d.v.wide+this.d.v.wide)/2-abs(b);if(px<=0||pz<=0)return;const m=pz<px?[k*sign(b),-s*sign(b),pz*.5]:[s*sign(a),k*sign(a),px*.5],ov=o.u*(a===0?0:1),vx=c.u*Math.sin(c.yaw)-ov*s,vz=c.u*Math.cos(c.yaw)-ov*k,vn=vx*m[0]+vz*m[1];c.x+=m[0]*m[2];c.z+=m[1]*m[2];if(vn<0){const j=-vn*.6;c.u+=j*(m[0]*Math.sin(c.yaw)+m[1]*Math.cos(c.yaw));c.v+=j*(m[0]*Math.cos(c.yaw)-m[1]*Math.sin(c.yaw));if(vn<-1.5)this.emit('contact',{v:-vn});c.hit=max(c.hit,min(1,-vn/12))}c.sync()}
   // Put the car back on the road where it left it. Costs time, never distance.
   recover(){
     if(this.state!=='run'||this.pit)return false
-    const c=this.car,w=c.wear,f=c.fuel;c.spawn(max(this.t.closed?-1e9:0,c.s-6),clamp(this.t.line[c.i],-this.t.half+1.5,this.t.half-1.5),0);c.wear=w;c.fuel=f
+    const c=this.car,w=c.wear,f=c.fuel;c.spawn(max(this.t.closed?-1e9:0,c.s-6),clamp(this.t.line[c.i],-this.t.half+1.5,this.t.half-1.5),0);c.soak=0;c.wear=w;c.fuel=f
     let ds=c.s-this.prev;if(this.t.closed&&abs(ds)>this.t.len/2)ds-=sign(ds)*this.t.len;this.total+=ds;this.prev=c.s
     if(this.mode==='trial'&&this.lap>0&&this.valid){this.valid=false;this.emit('invalid')}
     this.emit('recover');return true

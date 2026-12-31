@@ -1,0 +1,17 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {realRoute,projector,presets,MAXKM} from '../src/sim/real.js'
+import {buildTrack,forget} from '../src/sim/track.js'
+import {Terrain} from '../src/sim/terrain.js'
+import {Session,profileFor} from '../src/sim/session.js'
+import {autopilot,TICK} from '../src/sim/physics.js'
+import {byId} from '../src/sim/vehicles.js'
+// A made-up mountain road with sharp map corners.
+const P=projector(83.03,18.22),line=[];for(let i=0;i<160;i++)line.push(P.from(i*18,140*Math.sin(i*.16)+(i%9===0?6:0)))
+const hill=(x,z)=>800+x*.05+12*Math.sin(x*.01)+z*.04
+test('projection round-trips to within a centimetre',()=>{for(const [x,z] of [[0,0],[5000,-3000],[-8000,2500]]){const [a,b]=P.from(x,z),[u,v]=P.to(a,b);assert.ok(Math.hypot(u-x,v-z)<.01)}})
+test('a mapped road becomes a smooth, driveable route',()=>{forget('real');const d=realRoute({name:'T',place:'T',coords:line,ground:hill}),t=buildTrack(d);assert.ok(t.len>3000&&t.len<4500);for(let i=0;i<t.n;i++){assert.ok(Number.isFinite(t.x[i]+t.y[i]+t.z[i]+t.k[i]));assert.ok(Math.abs(t.k[i])<1/7,'corner too tight '+1/t.k[i]);assert.ok(Math.abs(t.g[i])<.2)}})
+test('the road sits on the terrain it was built from',()=>{const d=realRoute({name:'T',place:'T',coords:line,ground:hill});forget('real');const t=buildTrack(d),land=new Terrain(t,{roam:true,detail:0,dem:(x,z)=>hill(x,z)-d.base});for(let i=0;i<t.n;i+=25)assert.ok(Math.abs(land.height(t.x[i],t.z[i])-t.y[i])<2.5)})
+test('the autopilot can drive a real road without leaving it',()=>{const d=realRoute({name:'T',place:'T',coords:line,ground:hill});forget('real');const t=buildTrack(d),s=new Session(t,byId('kaida'),{mode:'trial'}),p=profileFor(t,s.d).v;let off=0;for(let i=0;i<120*60&&!s.finishTime;i++){s.step(s.state==='grid'?{}:autopilot(s.car,p,.8),TICK);if(Math.abs(s.car.n)>t.half+1)off++}assert.ok(s.car.s>900,'only reached '+s.car.s);assert.ok(off<60)})
+test('roads that are too short, too long or missing are refused',()=>{assert.throws(()=>realRoute({coords:[],ground:hill}),/No road/);assert.throws(()=>realRoute({coords:line.slice(0,20),ground:hill}),/too short/);const far=[];for(let i=0;i<900;i++)far.push(P.from(i*25,0));assert.throws(()=>realRoute({coords:far,ground:hill}),new RegExp('up to '+MAXKM))})
+test('presets have valid coordinates',()=>{for(const p of presets)for(const c of [p.from,p.to])assert.ok(Math.abs(c[0])<=180&&Math.abs(c[1])<=85)})

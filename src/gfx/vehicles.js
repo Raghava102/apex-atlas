@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {model,parts} from './assets.js'
 const {sin,cos,abs,sqrt,PI,max,min,pow}=Math
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 // Smooth curve through [position,value] keys.
@@ -11,9 +12,11 @@ function mats(){
   M.black=s(0x0c0d0f,.62,.1);M.carbon=s(0x17191c,.38,.35);M.tyre=s(0x121212,.88,0);M.rim=s(0x9a9ea4,.28,.9);M.darkrim=s(0x26282c,.35,.8);M.disc=s(0x6a6c70,.35,.9)
   M.chrome=s(0xc9ccd0,.16,1);M.head=s(0xf4f8ff,.15,.1,{emissive:0xdfeaff,emissiveIntensity:.5});M.skin=s(0x1d1f24,.8,0);M.visor=s(0x15110a,.08,.7)
   M.plate=s(0xe8e8e2,.6,0);M.gold=s(0xb58a3a,.3,.85)
+  M.gap=s(0x030303,.95,0);M.seat=s(0x17181b,.85,0);M.lamp=s(0xffffff,.3,0,{emissive:0xf2f7ff,emissiveIntensity:1.2});M.spoke=M.rim;M.cover=new T.MeshPhysicalMaterial({color:0xdfe6ea,roughness:.04,metalness:0,transparent:true,opacity:.22,clearcoat:1,envMapIntensity:1.4});M.window=new T.MeshPhysicalMaterial({color:0x06090c,roughness:.03,metalness:0,transparent:true,opacity:.62,clearcoat:1,envMapIntensity:1.5})
+  for(const k in M)M[k].name=k
   return M
 }
-export function setHeadlights(on){mats().head.emissiveIntensity=on?5:.5}
+export function setHeadlights(on){const m=mats();m.head.emissiveIntensity=on?5:.5;m.lamp.emissiveIntensity=on?14:1.2}
 export const paint=(hex,cheap)=>cheap?new T.MeshStandardMaterial({color:hex,roughness:.3,metalness:.25}):new T.MeshPhysicalMaterial({color:hex,roughness:.38,metalness:.3,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.1})
 // Skin a stack of cross-sections. pick() chooses a material slot per quad.
 function skin(rings,pick,materials,cap=0){
@@ -58,7 +61,7 @@ function wheel(r,w,kind,lod){
 }
 // Body presets. Keys run nose (0) to tail (1); heights in metres.
 //  belt: shoulder line   roof: [screen base, roof front, roof rear, glass end, height]
-const S={
+export const S={
   coupe:{belt:[[0,.56],[.06,.7],[.3,.84],[.7,.9],[.94,.93],[1,.84]],plan:[[0,.76],[.07,.93],[.2,1],[.8,1],[.94,.95],[1,.84]],roof:[.29,.44,.67,.86,1.33],fa:.19,ra:.775,r:.335,wing:'tall',rim:'gold',flare:.045,tail:'round'},
   coupe2:{belt:[[0,.5],[.07,.68],[.3,.82],[.72,.92],[.92,.96],[1,.86]],plan:[[0,.66],[.09,.92],[.22,1],[.55,.95],[.78,1],[.94,.93],[1,.8]],roof:[.33,.47,.6,.85,1.25],fa:.2,ra:.77,r:.335,wing:'hoop',rim:'std',flare:.05,tail:'round'},
   hatch:{belt:[[0,.52],[.04,.7],[.3,.83],[.7,.87],[.95,.9],[1,.8]],plan:[[0,.84],[.05,.96],[.2,1],[.85,1],[.96,.96],[1,.88]],roof:[.3,.42,.68,.93,1.31],fa:.185,ra:.76,r:.3,wing:'lip',rim:'dark',flare:.02,tail:'bar',twoTone:true},
@@ -113,8 +116,8 @@ function buildCar(v,body,two,lod){
   }
   void W
   const tone=two||m.black
-  const hull=skin(rings,pick,[body,m.black,m.glass,m.head,tone]);chassis.add(hull)
-  box(chassis,m.black,v.wide*.78,.3,L*.9,0,yb+.13,0);box(chassis,m.black,v.wide*.72,.34,L*.34,0,yb+.4,-L*.02)
+  const hull=skin(rings,pick,[body,m.black,m.glass,m.head,tone]);hull.userData.hull=true;chassis.add(hull)
+  box(chassis,m.black,v.wide*.78,.3,L*.9,0,yb+.13,0).userData.under=true;box(chassis,m.black,v.wide*.72,.34,L*.34,0,yb+.4,-L*.02).userData.under=true
   // Splitter, skirts, diffuser.
   box(chassis,m.carbon,v.wide*.94,.025,.34,0,yb-.01,L*.5-.12);for(const q of [-1,1])box(chassis,m.carbon,.05,.07,L*.42,q*hw*.93,yb+.01,-.02)
   for(let q=-2;q<=2;q++)box(chassis,m.carbon,.02,.17,.36,q*v.wide*.13,yb+.08,-L*.5+.16,.25)
@@ -142,7 +145,7 @@ function buildCar(v,body,two,lod){
   if(s.fin)box(chassis,body,.02,.42,1.35,0,.86,-L*.27)
   if(v.race&&two){for(const q of [-1,1])box(chassis,two,.02,.2,1.5,q*(hw*.955),.36,-.1)}
   const wheels=[],tw2=v.cls==='jdm'?.24:.32,geo=wheel(s.r,tw2,s.rim,lod)
-  for(const [z,front] of [[zf,1],[zr,0]])for(const q of [1,-1]){const h=new T.Group(),w=geo.clone();h.add(w);h.position.set(q*(hw-tw2/2-.012),s.r,z);g.add(h);wheels.push({hub:h,spin:w,front:!!front,r:s.r})}
+  for(const [z,front] of [[zf,1],[zr,0]])for(const q of [1,-1]){const h=new T.Group(),w=geo.clone();h.add(w);h.position.set(q*(hw-tw2/2-.012),s.r,z);g.add(h);wheels.push({hub:h,spin:w,front:!!front,r:s.r,w:tw2,side:q,kind:s.rim})}
   return {root:g,body:chassis,wheels,tail,eye:[-.36*(v.wide/1.8),H*.86,L*(.5-(x1+.05))],hood:[0,H*.93,L*(.5-x0)],rear:[0,yb+.14,-L*.5]}
 }
 // Rounded sections for single-seaters and motorcycles: [z,y,halfWidth,halfHeight,power]
@@ -174,7 +177,7 @@ function buildFormula(v,body,two,lod){
   for(const q of [-1,1]){box(c,body,.17,.07,.05,q*.55,.66,cz+.5);rod(c,m.carbon,[q*.3,.55,cz+.45],[q*.5,.65,cz+.5],.01)}
   const tail=new T.MeshStandardMaterial({color:0x5a0606,emissive:0xff1810,emissiveIntensity:.8});box(c,tail,.09,.13,.03,0,.38,zr-.5)
   const wheels=[];for(const [z,front,w] of [[zf,1,.3],[zr,0,.39]])for(const q of [1,-1]){
-    const h=new T.Group(),s=wheel(.36,w,'f',lod);h.add(s);h.position.set(q*(hw-w/2),.36,z);g.add(h);wheels.push({hub:h,spin:s,front:!!front,r:.36})
+    const h=new T.Group(),s=wheel(.36,w,'f',lod);h.add(s);h.position.set(q*(hw-w/2),.36,z);g.add(h);wheels.push({hub:h,spin:s,front:!!front,r:.36,w,side:q,kind:'f'})
     const ix=front?.16:.12,ox=hw-w-.02;for(const [y1,y2,dz] of [[.48,.5,.28],[.48,.5,-.24],[.27,.24,.3],[.27,.24,-.24]])rod(c,m.carbon,[q*ix,y1,z+dz],[q*ox,y2,z],.013)}
   return {root:g,body:c,wheels,tail,eye:[0,.83,cz+.02],hood:[0,1.02,cz-.5],rear:[0,.35,zr-.5]}
 }
@@ -194,15 +197,30 @@ function buildBike(v,body,two,lod){
   ball(r,body,.135,0,1.21,zf-.36,.95,1.02,1.2);ball(r,m.visor,.12,0,1.205,zf-.29,1,.55,1.12);ball(r,suit,.1,0,1.17,zr+.9,1.1,.8,1.2)
   for(const q of [-1,1]){rod(r,suit,[q*.18,1.14,zr+.86],[q*.29,.98,zr+.95],.05,.045);rod(r,body,[q*.29,.98,zr+.95],[q*.2,.92,zf-.29],.042,.035);rod(r,suit,[q*.12,.9,zr+.34],[q*.25,.72,zr+.78],.08,.062);rod(r,body,[q*.25,.72,zr+.78],[q*.18,.42,zr+.42],.06,.045);box(r,m.black,.08,.08,.24,q*.18,.38,zr+.46);ball(r,m.black,.045,q*.2,.92,zf-.28);ball(r,suit,.066,q*.25,.72,zr+.78)}
   const tail=new T.MeshStandardMaterial({color:0x5a0606,emissive:0xff1810,emissiveIntensity:.8});box(c,tail,.08,.03,.02,0,.99,zr-.33)
-  const wheels=[];for(const [z,front,w] of [[zf,1,.125],[zr,0,.2]]){const h=new T.Group(),s=wheel(.32,w,'bike',lod);h.add(s);h.position.set(0,.32,z);c.add(h);wheels.push({hub:h,spin:s,front:!!front,r:.32})}
+  const wheels=[];for(const [z,front,w] of [[zf,1,.125],[zr,0,.2]]){const h=new T.Group(),s=wheel(.32,w,'bike',lod);h.add(s);h.position.set(0,.32,z);c.add(h);wheels.push({hub:h,spin:s,front:!!front,r:.32,w,side:1,kind:'bike'})}
   return {root:g,body:c,rider:r,wheels,tail,eye:[0,1.2,zf-.2],hood:[0,1.26,zf-.38],rear:[0,.4,zr],bike:true}
 }
 export const palette=[null,0xc9271f,0x1c4fa8,0xf2f1ec,0x15171a,0xf0b51a,0x1f7a4d,0xe8641b,0x6b4a9c,0x8f979e]
-export function buildVehicle(v,{color,lod=false}={}){
+export function buildProcedural(v,{color,lod=false}={}){
   const body=paint(color??v.color,lod),two=v.two!=null?paint(v.two,lod):null
-  const o=(v.style==='f'?buildFormula:v.style==='b'?buildBike:buildCar)(v,body,two,lod);o.v=v;o.paint=body;o.spin=0;o.root.rotation.order='YXZ';o.body.rotation.order='YXZ'
+  const o=(v.style==='f'?buildFormula:v.style==='b'?buildBike:buildCar)(v,body,two,lod);o.v=v;o.paint=body;o.two=two;o.spin=0;o.root.rotation.order='YXZ';o.body.rotation.order='YXZ'
   if(!lod)o.root.traverse(x=>{if(x.isMesh)x.receiveShadow=true})
   return o
+}
+// Metallic flake for the paint, generated once.
+let flake
+const flakes=()=>{if(flake)return flake;const n=256,d=new Uint8Array(n*n*4);for(let i=0;i<n*n;i++){const a=Math.random()*6.283,r=Math.random()**2*46;d.set([128+cos(a)*r,128+sin(a)*r,250,255],i*4)}flake=new T.DataTexture(d,n,n);flake.wrapS=flake.wrapT=T.RepeatWrapping;flake.needsUpdate=true;flake.generateMipmaps=true;flake.minFilter=T.LinearMipmapLinearFilter;return flake}
+const triplanar=g=>{const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const x=abs(n.getX(i)),y=abs(n.getY(i));u[i*2]=(x>y&&x>.5?p.getZ(i):p.getX(i))*3;u[i*2+1]=(y>.5?p.getZ(i):p.getY(i))*3}g.setAttribute('uv',new T.BufferAttribute(u,2))}
+const shared=new Map()
+// Vehicle with its Blender model; falls back to the generated one offline.
+export async function loadVehicle(v,{color,lod=false}={}){
+  const id=(v.style==='f'||v.style==='b'?v.style:v.id)+(lod?'-lod':''),o=buildProcedural(v,{color,lod:true}),m=mats(),kind=o.wheels[0].kind,[body,wh]=await Promise.all([model(id),model('wheel-'+kind)]);if(!body||!wh)return o
+  if(!shared.has(id))shared.set(id,parts(body));if(!shared.has('w-'+kind))shared.set('w-'+kind,parts(wh));o.body.traverse(x=>{if(x.isMesh)x.geometry.dispose()});o.body.clear();o.rider=null;if(o.bike)for(const w of o.wheels)o.body.add(w.hub)
+  const pick=n=>{const vc=k=>{const id='_'+k;if(!m[id]){m[id]=m[k].clone();m[id].vertexColors=true}return m[id]};if(n==='paint')return o.paint;if(n==='two')return o.two||vc('black');if(n==='tail')return o.tail;if(n==='glass')return v.style==='f'||v.style==='b'?m.glass:lod?m.glass:m.window;if(n==='head')return v.style==='f'||v.style==='b'?m.glass:m.cover;if(n==='lamp')return m.lamp;if(n==='spoke'||n==='rim')return vc(kind==='gold'&&n==='spoke'?'gold':kind==='dark'||kind==='f'?'darkrim':'rim');return m[n]?vc(n):vc('black')}
+  o.paint.vertexColors=true;if(o.two)o.two.vertexColors=true;if(!lod){o.paint.normalMap=flakes();o.paint.normalScale=new T.Vector2(.13,.13);o.paint.metalness=.45;o.paint.roughness=.34}
+  for(const p of shared.get(id)){if(p.name==='paint'&&!p.geo.attributes.uv)triplanar(p.geo);const x=new T.Mesh(p.geo,pick(p.name));p.geo.userData.keep=true;x.castShadow=!['glass','head','lamp'].includes(p.name);x.receiveShadow=!lod;if(p.name==='glass'||p.name==='head')x.renderOrder=2;o.body.add(x)}
+  for(const w of o.wheels){w.spin.clear();const g=new T.Group();for(const p of shared.get('w-'+kind)){p.geo.userData.keep=true;const x=new T.Mesh(p.geo,pick(p.name));x.castShadow=true;x.receiveShadow=!lod;g.add(x)}g.scale.set(w.w,w.r,w.r);if(w.side<0)g.rotation.y=PI;w.spin.add(g)}
+  o.model=true;return o
 }
 // Pose a model from any object with the vehicle's motion values.
 export function pose(o,q,dt){

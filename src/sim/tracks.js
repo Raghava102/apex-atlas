@@ -89,7 +89,11 @@ export const tracks=[
  len:4440,r:62,elev:[[0,12],[.1,4],[.25,10],[.45,22],[.6,30],[.8,20]],
  pts:[[0,0],[-18,-3],[-34,-5],[-43,-1],[-45,9],[-37,17],[-25,17],[-17,23],[-16,33],[-22,39],[-20,46],[-10,47],[2,41],[14,39],[22,45],[33,47],[42,41],[43,31],[35,26],[33,18],[40,11],[41,3],[33,-1],[18,1]]}
 ]
-export const trackById=id=>tracks.find(t=>t.id===id)
+export const trackById=id=>tracks.find(t=>t.id===id)||(live&&live.id===id?live:undefined)
+// The one route built from live map data, if any.
+let live=null
+export const setLive=d=>{live=d}
+export const getLive=()=>live
 export const modes={
   trial:{name:'Time trial',blurb:'Race the clock and your own ghost. Leaving the track voids the lap.'},
   race:{name:'Race',blurb:'Standing start against seven rivals in the same class.'},
@@ -97,7 +101,7 @@ export const modes={
   endurance:{name:'24-hour race',blurb:'A full day and night in 12 minutes. Manage fuel and tyres, and pit.'},
   drag:{name:'Drag race',blurb:'Wait for green. Elapsed time and trap speed decide it.'},
   speed:{name:'Top speed',blurb:'One run to set your highest speed.'},
-  free:{name:'Free drive',blurb:'No clock and no rivals.'}
+  free:{name:'Free roam',blurb:'Explore on and off the road, with traffic and eight places to discover.'}
 }
 export function modesFor(t){
   return {road:['trial','duel','free'],circuit:['race','trial','free'],street:['race','trial','free'],endurance:['endurance','race','trial','free'],drag:['drag','free'],speed:['speed','free']}[t.type]

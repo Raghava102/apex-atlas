@@ -1,26 +1,59 @@
-// Everything is synthesised: engine harmonics, tyres, wind and signals.
+// All sound is synthesised in the browser: engines in an AudioWorklet, the
+// surroundings from generated loops placed in 3D.
+const voices={ // firing layout and exhaust character per vehicle
+  kaida:{cyl:6,turbo:1,pipe:2.1,deep:.55,rasp:.5},hoshi:{cyl:4,pipe:1.7,deep:.35,rasp:.75},tsubame:{cyl:4,turbo:1,pipe:1.5,deep:.3,rasp:1,uneven:.15},raijin:{cyl:4,turbo:.9,pipe:1.9,deep:.55,rasp:.4},akuma:{cyl:6,turbo:1,pipe:2.3,deep:.65,rasp:.5},
+  vespera:{cyl:10,pipe:1.35,deep:.25,rasp:.85},corvane:{cyl:6,flat:1,pipe:1.5,deep:.3,rasp:.9},monarca:{cyl:8,flat:1,turbo:.8,pipe:1.7,deep:.4,rasp:.7},aurelio:{cyl:12,pipe:1.5,deep:.3,rasp:.7},zephyrion:{cyl:16,turbo:1,pipe:2.2,deep:.7,rasp:.35,uneven:.35},helix:{cyl:8,uneven:.75,turbo:.9,pipe:2,deep:.7,rasp:.6},volta:{ev:1},
+  sarrus:{cyl:6,turbo:.7,race:1,pipe:1.4,deep:.4,rasp:.8,uneven:.2},arrow:{cyl:6,turbo:.8,race:1,pipe:1.2,deep:.25,rasp:.8},cygnet:{cyl:6,turbo:.8,race:1,pipe:1.25,deep:.3,rasp:.75},meridian:{cyl:10,race:1,pipe:.9,deep:.1,rasp:1},kestrel:{cyl:4,race:.7,uneven:.8,pipe:1.05,deep:.3,rasp:.9},oniwa:{cyl:4,race:.6,uneven:.45,pipe:1.1,deep:.25,rasp:.9},falcata:{cyl:4,race:.7,uneven:.9,pipe:1.0,deep:.35,rasp:1},naga:{cyl:3,race:.5,pipe:1.15,deep:.35,rasp:.8}
+}
+const rnd=Math.random
+// Generated loops, a few seconds each, with matched ends.
+const makers={
+  noise:(d,sr)=>{for(let i=0;i<d.length;i++)d[i]=rnd()*2-1},
+  rain:(d,sr)=>{let a=0;for(let i=0;i<d.length;i++){a+=(rnd()*2-1-a)*.35;d[i]=a*.11}for(let q=0;q<d.length/sr*620;q++){const s=rnd()*d.length|0,f=1800+rnd()**2*7000,g=.05+rnd()**5*.5,n=sr*(.002+rnd()*.007);for(let i=0;i<n*4;i++)d[(s+i)%d.length]+=Math.sin(i/sr*6.283*f*(1+i/n*.12))*Math.exp(-i/n)*g}},
+  fall:(d,sr)=>{let a=0,b=0,c=0;for(let i=0;i<d.length;i++){const w=rnd()*2-1;a+=(w-a)*.018;b+=(w-b)*.16;c+=(w-c)*.6;const m=.8+.2*Math.sin(i/d.length*6.283*3)+.1*Math.sin(i/d.length*6.283*7);d[i]=(a*3.4+b*.75+c*.18)*m*.5}for(let q=0;q<d.length/sr*90;q++){const s=rnd()*d.length|0,f=260+rnd()*900,n=sr*(.01+rnd()*.03),g=.05+rnd()*.12;for(let i=0;i<n*4;i++)d[(s+i)%d.length]+=Math.sin(i/sr*6.283*f*(1+i/n*.25))*Math.exp(-i/n)*g}},
+  leaves:(d,sr)=>{let a=0,b=0;for(let i=0;i<d.length;i++){const w=rnd()*2-1;a+=(w-a)*.55;b+=(a-b)*.12;const p=i/d.length*6.283,g=Math.max(0,.35+.4*Math.sin(p)+.3*Math.sin(p*3+1)+.2*Math.sin(p*5+2));d[i]=(a-b)*.3*g*g}for(let q=0;q<d.length/sr*34;q++){const s=rnd()*d.length|0,n=sr*(.003+rnd()*.012),g=.04+rnd()**3*.3;let k=0;for(let i=0;i<n*4;i++){k+=((rnd()*2-1)-k)*.5;d[(s+i)%d.length]+=k*Math.exp(-i/n)*g*(rnd()<.4?1:.3)}}},
+  birds:(d,sr)=>{for(let q=0;q<d.length/sr*1.5;q++){let s=rnd()*d.length|0;const f=2300+rnd()*2600,k=2+rnd()*6|0,g=.04+rnd()*.12,sl=(rnd()-.4)*2200,n=sr*(.04+rnd()*.08)|0;for(let c=0;c<k;c++){let p=0;for(let i=0;i<n;i++){const u=i/n;p+=(f+sl*u+Math.sin(u*40)*180)/sr;d[(s+i)%d.length]+=Math.sin(p*6.283)*Math.sin(u*3.1416)**1.5*g}s+=n*(1.3+rnd()*.5)|0}}},
+  cicada:(d,sr)=>{for(let v=0;v<5;v++){const f=3900+v*410+rnd()*200,r=[92,118,74,140,105][v],p0=rnd()*6;for(let i=0;i<d.length;i++){const t=i/sr,sw=Math.max(0,Math.sin(i/d.length*6.283*(1+v%3)+p0))**.6;d[i]+=Math.sin(t*6.283*f+Math.sin(t*6.283*r)*2)*(.5+.5*Math.sin(t*6.283*r))**3*.045*sw}}},
+  cricket:(d,sr)=>{for(let v=0;v<4;v++){const f=4300+v*260,g=.05+rnd()*.05;for(let s=rnd()*sr;s<d.length;s+=sr*(.5+rnd()*.25))for(let c=0;c<3;c++)for(let i=0;i<sr*.022;i++)d[(s+c*sr*.034+i|0)%d.length]+=Math.sin(i/sr*6.283*f)*Math.sin(i/(sr*.022)*3.14)*g}},
+  gravel:(d,sr)=>{for(let q=0;q<d.length/sr*420;q++){const s=rnd()*d.length|0,n=sr*(.001+rnd()*.004),g=.06+rnd()**3*.5;let k=0;for(let i=0;i<n*4;i++){k+=((rnd()*2-1)-k)*.45;d[(s+i)%d.length]+=k*Math.exp(-i/n)*g}}},
+  squeal:(d,sr)=>{const f=[690,1040,1385,2110,2790];let p=f.map(()=>rnd()*6),j=0;for(let i=0;i<d.length;i++){j+=((rnd()*2-1)-j)*.002;let y=0;for(let k=0;k<5;k++){p[k]+=f[k]*(1+j*.9)/sr*6.283;y+=Math.sin(p[k]+Math.sin(p[0]*.5)*.7)*[.34,.3,.18,.12,.07][k]}d[i]=Math.tanh(y*1.4)*.4+(rnd()*2-1)*.09}}
+}
 export class Sound{
-  constructor(){this.ctx=null;this.volume=.6}
+  constructor(){this.ctx=null;this.volume=.6;this.others=[];this.falls=[];this.buf={}}
   start(){
-    if(this.ctx){this.ctx.resume();return}
-    const A=window.AudioContext||window.webkitAudioContext;if(!A)return
-    const x=this.ctx=new A(),m=this.master=x.createGain();m.gain.value=this.volume;const c=x.createDynamicsCompressor();m.connect(c);c.connect(x.destination)
-    this.eng=x.createGain();this.eng.gain.value=0;this.lp=x.createBiquadFilter();this.lp.type='lowpass';this.lp.frequency.value=800;this.lp.Q.value=1.2
-    const sh=x.createWaveShaper(),cv=new Float32Array(512);for(let i=0;i<512;i++){const v=i/256-1;cv[i]=Math.tanh(v*2.4)}sh.curve=cv;this.lp.connect(sh);sh.connect(this.eng);this.eng.connect(m)
-    this.osc=[[.5,'sawtooth',.3],[1,'sawtooth',.34],[1.5,'triangle',.18],[2,'square',.09],[3.02,'sawtooth',.06]].map(([k,type,g])=>{const o=x.createOscillator(),q=x.createGain();o.type=type;q.gain.value=g;o.connect(q);q.connect(this.lp);o.start();return {o,k}})
-    const b=x.createBuffer(1,x.sampleRate*2,x.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
-    const noise=(type,f,q)=>{const s=x.createBufferSource(),fl=x.createBiquadFilter(),g=x.createGain();s.buffer=b;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(m);s.start();return {fl,g}}
-    this.wind=noise('bandpass',500,.5);this.tyre=noise('bandpass',1150,5);this.road=noise('lowpass',150,.6);this.kind=''
+    if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return}
+    const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const x=this.ctx=new A({latencyHint:'interactive'}),m=this.master=x.createGain();m.gain.value=this.volume;const c=x.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=3.5;c.attack.value=.004;m.connect(c);c.connect(x.destination)
+    this.bus=x.createGain();this.bus.gain.value=0;this.bus.connect(m)
+    // A short generated reverb gives walls, forests and tunnels some space.
+    const ir=x.createBuffer(2,x.sampleRate*1.3,x.sampleRate);for(let q=0;q<2;q++){const d=ir.getChannelData(q);let a=0;for(let i=0;i<d.length;i++){a+=((rnd()*2-1)-a)*.5;d[i]=a*Math.exp(-i/x.sampleRate*5.2)*(i<x.sampleRate*.018?.2:1)}}this.rev=x.createConvolver();this.rev.buffer=ir;this.send=x.createGain();this.send.gain.value=.12;this.send.connect(this.rev);this.rev.connect(this.bus)
+    this.loops={};for(const k of Object.keys(makers))setTimeout(()=>this.loop(k),40*Object.keys(makers).indexOf(k))
+    this.ready=x.audioWorklet?x.audioWorklet.addModule('/engine-worklet.js').then(()=>{this.work=true;if(this.want)this.engineFor(this.want)}).catch(()=>{}):Promise.resolve()
   }
-  set(v){this.volume=v;if(this.master)this.master.gain.value=v}
-  // Firing frequency follows cylinder count, so each engine has its own note.
-  engine(q){
-    if(!this.ctx)return;const t=this.ctx.currentTime,e=q.electric,f=e?q.rpm/60*1.6:q.rpm/60*q.cyl/2,g=(a,v,k=.03)=>a.setTargetAtTime(v,t,k)
-    for(const {o,k} of this.osc)g(o.frequency,Math.max(10,Math.min(9000,f*(e?k*2:k))),.012)
-    g(this.lp.frequency,(e?900:320)+q.x*(e?1800:3400)*(.35+.65*q.gas));g(this.eng.gain,q.on?(e?.07:.13)*(.4+.6*q.gas)*(.65+.5*q.x):0)
-    g(this.wind.g.gain,q.on?Math.min(.3,(q.speed/95)**2*.22):0,.1);g(this.wind.fl.frequency,300+q.speed*9);g(this.tyre.g.gain,q.on?q.squeal*.34:0,.05);g(this.tyre.fl.frequency,900+q.squeal*420);g(this.road.g.gain,q.on?Math.min(.5,q.speed/70*.16+q.rough*.5):0,.05)
+  loop(k){const x=this.ctx,b=x.createBuffer(1,x.sampleRate*(k==='noise'?2:5),x.sampleRate);makers[k](b.getChannelData(0),x.sampleRate);this.buf[k]=b;const s=x.createBufferSource(),f=x.createBiquadFilter(),g=x.createGain();s.buffer=b;s.loop=true;g.gain.value=0;f.type={noise:'bandpass',leaves:'highpass',gravel:'lowpass'}[k]||'allpass';f.frequency.value={noise:500,leaves:900,gravel:3200}[k]||1000;s.connect(f);f.connect(g);g.connect(this.bus);s.start(0,rnd()*2);this.loops[k]={s,f,g};if(k==='noise'){const w=x.createBiquadFilter(),h=x.createGain();w.type='bandpass';w.frequency.value=2600;w.Q.value=.6;h.gain.value=0;s.connect(w);w.connect(h);h.connect(this.bus);this.wet={f:w,g:h};const r=x.createBiquadFilter(),rg=x.createGain();r.type='lowpass';r.frequency.value=170;rg.gain.value=0;s.connect(r);r.connect(rg);rg.connect(this.bus);this.roar={f:r,g:rg}}if(k==='fall'&&this.places)this.setFalls(this.places)}
+  set(v){this.volume=v;if(this.master)this.master.gain.setTargetAtTime(v,this.ctx.currentTime,.03)}
+  voice(v,out){const n=new AudioWorkletNode(this.ctx,'engine-voice',{numberOfInputs:0,outputChannelCount:[1],processorOptions:{...voices[v.id],red:v.red}});n.connect(out);return n}
+  engineFor(v){this.want=v;if(!this.work)return;this.eng?.disconnect();const g=this.ctx.createGain();g.gain.value=1;g.connect(this.bus);g.connect(this.send);this.eng=this.voice(v,g);for(const o of this.others)o.p.disconnect();this.others=[];for(let i=0;i<4;i++){const p=this.ctx.createPanner();p.panningModel='equalpower';p.distanceModel='inverse';p.refDistance=5;p.rolloffFactor=1.5;p.connect(this.bus);const n=this.voice(v,p);this.others.push({p,n,id:v.id,who:null})}}
+  setFalls(list){this.places=list;if(!this.ctx||!this.buf.fall)return;for(const f of this.falls){f.s.stop();f.p.disconnect()}this.falls=list.map(q=>{const x=this.ctx,s=x.createBufferSource(),p=x.createPanner(),g=x.createGain();s.buffer=this.buf.fall;s.loop=true;s.playbackRate.value=.85+rnd()*.25;p.panningModel='equalpower';p.distanceModel='inverse';p.refDistance=14;p.rolloffFactor=1.7;this.at(p,q.x,q.y+4,q.z);g.gain.value=1.5*q.flow;s.connect(g);g.connect(p);p.connect(this.bus);s.start(0,rnd()*4);return {s,p}})}
+  at(p,x,y,z){if(p.positionX){const t=this.ctx.currentTime;p.positionX.setTargetAtTime(x,t,.02);p.positionY.setTargetAtTime(y,t,.02);p.positionZ.setTargetAtTime(z,t,.02)}else p.setPosition(x,y,z)}
+  ear(e,f){const l=this.ctx.listener,t=this.ctx.currentTime;if(l.positionX){l.positionX.setTargetAtTime(e.x,t,.02);l.positionY.setTargetAtTime(e.y,t,.02);l.positionZ.setTargetAtTime(e.z,t,.02);l.forwardX.setTargetAtTime(f.x,t,.02);l.forwardY.setTargetAtTime(f.y,t,.02);l.forwardZ.setTargetAtTime(f.z,t,.02)}else{l.setPosition(e.x,e.y,e.z);l.setOrientation(f.x,f.y,f.z,0,1,0)}}
+  // One call per frame with everything that can be heard.
+  update(q){
+    if(!this.ctx)return;const t=this.ctx.currentTime,L=this.loops,set=(l,v,k=.06)=>l&&l.g.gain.setTargetAtTime(Math.max(0,v),t,k),S=q.season;this.bus.gain.setTargetAtTime(1,t,.08);this.ear(q.eye,q.fwd)
+    this.eng?.port.postMessage({rpm:q.rpm,load:q.gas,boost:q.boost*q.gas,gain:(q.inside?.34:.42)*(.55+.45*q.gas)});this.send.gain.setTargetAtTime(q.closed?.34:.1,t,.2)
+    const v=Math.abs(q.speed),wind=(v/85)**2;if(L.noise){set(L.noise,Math.min(.34,wind*.3)*(q.inside?.6:1),.1);L.noise.f.frequency.setTargetAtTime(280+v*10,t,.1);this.wet.g.gain.setTargetAtTime(q.off?0:Math.min(.3,S.wet*v/42*.26),t,.08);this.wet.f.frequency.setTargetAtTime(1900+v*28,t,.1);this.roar.g.gain.setTargetAtTime(Math.min(.55,v/60*.3*(S.snow?.6:1)),t,.08)}
+    set(L.squeal,q.off||S.snow?0:q.squeal*.3*(1-S.wet*.75),.035);L.squeal?.s.playbackRate.setTargetAtTime(.82+Math.min(.5,v/90)+q.squeal*.12,t,.05);set(L.gravel,q.off&&!q.water?Math.min(.6,v/22*.5):S.snow*Math.min(.16,v/40*.2),.05)
+    set(L.rain,S.rain*(q.inside?.75:.5),.4);const calm=1/(1+v*.05);set(L.leaves,q.trees*(.10+.18*wind+(S.fall==='leaf'?.13:S.fall==='petal'?.05:0))*(S.snow?.3:1)*(.35+.65*calm),.4);set(L.birds,q.trees*S.birds*(1-q.night)*.5*calm,.5);set(L.cicada,S.bugs*q.trees*(1-q.night)*.75*calm,.5);set(L.cricket,q.night*(S.snow||S.rain?0:.6)*q.nature*calm,.5)
+    // The four loudest nearby cars get their own engine in 3D, with Doppler.
+    const near=q.cars.map(c=>({c,d:Math.hypot(c.pos.x-q.eye.x,c.pos.z-q.eye.z)})).filter(a=>a.d<170).sort((a,b)=>a.d-b.d).slice(0,this.others.length),used=new Set()
+    for(const a of near){let o=this.others.find(o=>o.who===a.c)||this.others.find(o=>!used.has(o)&&!near.some(n=>n.c===o.who));if(!o)continue;used.add(o);if(o.who!==a.c){o.who=a.c;if(o.id!==a.c.d.v.id){o.id=a.c.d.v.id;o.n.port.postMessage({cfg:{...voices[o.id],red:a.c.d.red}})}}
+      const p=a.c.pos,dx=(p.x-q.eye.x)/a.d,dz=(p.z-q.eye.z)/a.d,cu=a.c.u*(a.c.dir||1),rv=(cu*Math.sin(p.yaw)-q.vx)*dx+(cu*Math.cos(p.yaw)-q.vz)*dz,dop=Math.min(1.6,Math.max(.6,343/(343+rv))),g=a.c.u*3.6,r=a.c.rpm||a.c.d.red*(.24+.62*((g%62)/62)*(g>4?1:.0));this.at(o.p,p.x,p.y+.5,p.z);o.n.port.postMessage({rpm:r*dop,load:a.c.brakeOn?.05:a.c.dir?.3:.75,boost:.4,gain:a.c.dir?.5:.75})}
+    for(const o of this.others)if(!used.has(o)){o.who=null;o.n.port.postMessage({gain:0})}
   }
-  silence(){this.engine({rpm:800,cyl:6,x:0,gas:0,on:false,speed:0,squeal:0,rough:0})}
-  beep(f=520,d=.16,v=.22){if(!this.ctx)return;const x=this.ctx,o=x.createOscillator(),g=x.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(v,x.currentTime);g.gain.exponentialRampToValueAtTime(.001,x.currentTime+d);o.connect(g);g.connect(this.master);o.start();o.stop(x.currentTime+d)}
-  thud(k){if(!this.ctx)return;const x=this.ctx,o=x.createOscillator(),g=x.createGain();o.frequency.setValueAtTime(130,x.currentTime);o.frequency.exponentialRampToValueAtTime(34,x.currentTime+.18);g.gain.setValueAtTime(Math.min(.7,.2+k*.6),x.currentTime);g.gain.exponentialRampToValueAtTime(.001,x.currentTime+.24);o.connect(g);g.connect(this.master);o.start();o.stop(x.currentTime+.25)}
+  silence(){if(this.ctx)this.bus.gain.setTargetAtTime(0,this.ctx.currentTime,.05);for(const o of this.others)o.n.port.postMessage({gain:0})}
+  splash(k){if(!this.buf.noise)return;const x=this.ctx,t=x.currentTime,s=x.createBufferSource(),f=x.createBiquadFilter(),g=x.createGain();s.buffer=this.buf.noise;f.type='bandpass';f.Q.value=.7;f.frequency.setValueAtTime(2600+k*1800,t);f.frequency.exponentialRampToValueAtTime(420,t+.5);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16+.5*k,t+.018);g.gain.exponentialRampToValueAtTime(.001,t+.35+.35*k);s.connect(f);f.connect(g);g.connect(this.bus);s.start(t,rnd());s.stop(t+.9)
+    for(let i=0;i<7;i++){const o=x.createOscillator(),a=x.createGain(),q=t+.05+rnd()*.4,h=500+rnd()*1300;o.frequency.setValueAtTime(h,q);o.frequency.exponentialRampToValueAtTime(h*1.9,q+.05);a.gain.setValueAtTime(.05*k+.01,q);a.gain.exponentialRampToValueAtTime(.0005,q+.07);o.connect(a);a.connect(this.bus);o.start(q);o.stop(q+.08)}}
+  beep(f=520,d=.16,v=.2){if(!this.ctx)return;const x=this.ctx,o=x.createOscillator(),g=x.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(v,x.currentTime);g.gain.exponentialRampToValueAtTime(.001,x.currentTime+d);o.connect(g);g.connect(this.master);o.start();o.stop(x.currentTime+d)}
+  thud(k){if(!this.buf.noise)return;const x=this.ctx,t=x.currentTime,o=x.createOscillator(),g=x.createGain();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(32,t+.2);g.gain.setValueAtTime(Math.min(.7,.2+k*.6),t);g.gain.exponentialRampToValueAtTime(.001,t+.26);o.connect(g);g.connect(this.bus);o.start();o.stop(t+.28)
+    // Metal: a few inharmonic partials plus a burst of debris.
+    for(const f of [310,524,877,1390,2210]){const p=x.createOscillator(),a=x.createGain();p.frequency.value=f*(.9+rnd()*.2);a.gain.setValueAtTime(.09*Math.min(1,k),t);a.gain.exponentialRampToValueAtTime(.0004,t+.12+rnd()*.3);p.connect(a);a.connect(this.bus);p.start();p.stop(t+.45)}const s=x.createBufferSource(),b=x.createGain(),h=x.createBiquadFilter();s.buffer=this.buf.noise;h.type='highpass';h.frequency.value=1500;b.gain.setValueAtTime(.35*Math.min(1,k),t);b.gain.exponentialRampToValueAtTime(.001,t+.22);s.connect(h);h.connect(b);b.connect(this.bus);s.start(t,rnd());s.stop(t+.25)}
 }

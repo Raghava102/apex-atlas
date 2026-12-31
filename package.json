@@ -11,13 +11,19 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@fontsource-variable/overpass": "^6.0.2",
-    "three": "^0.180.0",
+    "mapbox-gl": "^3.37.1",
+    "peerjs": "^1.5.5",
+    "three": "^0.188.0",
+    "three-gpu-pathtracer": "0.0.28",
+    "three-mesh-bvh": "^0.10.1",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   },
   "type": "module",
   "private": true,
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "peer": "^1.0.2",
     "playwright": "^1.66.1",
     "vite": "^8.4.6"
   },

@@ -1,12 +1,25 @@
 # Apex Atlas
 
-A browser racing game with 20 original vehicles and 18 routes inspired by real places. No real manufacturer names, badges or designs are used. Everything (models, scenery, sound) is generated in code.
+A browser racing game with 20 original vehicles and 18 routes inspired by real places. No real manufacturer names, badges or designs are used. Vehicles, wheels and foliage are modelled by scripts in Blender (`art/`); scenery and sound are generated in code.
 
     npm install
     npm run dev      # play locally
     npm test         # white-box tests
     npm run build && npx vite preview --port 4173
     npm run e2e -- http://127.0.0.1:4173/   # black-box tests (needs Chrome: npx playwright install chromium)
+
+## Version 2 features
+
+- **Private rooms** for up to 10 drivers: 6-character code or invite link, route, direction, mode, laps, season, start time, class, player limit, contact and lock settings. Players connect directly (WebRTC); PeerJS only introduces them. The host relays, so the room closes when the host leaves.
+- **Free roam** on every map, with open terrain, traffic on roads and 8 places to find per map.
+- **Seasons**: Vasanta, Grishma, Varsha, Sharad, Hemant, Shishira (India) and Haru, Tsuyu, Natsu, Aki, Fuyu (Japan). They change grip, puddles, snow, foliage, light and sound.
+- **Real roads**: choose a preset or two points; the road line, terrain and satellite ground are fetched live from Mapbox. Set `VITE_MAPBOX_TOKEN` to use your own public token.
+- **Graphics** levels Low, Medium, High and Ultra, chosen automatically per device. Wet-road and paint reflections in the race; true path tracing for garage photos.
+- **Sound** synthesised live: engine firing order and turbo, wind, rain, splashes, leaves, waterfalls, birds, traffic with Doppler.
+
+Rebuild the art with Blender's Python module: `node art/dump.mjs designs.json`, `python art/cars.py designs.json out`, `python art/nature.py out`, `sh art/pack.sh out public/models`.
+
+Room tests need a local introducer: `npx peerjs --port 9100 --path /`, then build with `VITE_SIGNAL=127.0.0.1:9100`. Set `NO_ROOMS=1` to skip them.
 
 ## Vehicles
 
@@ -71,24 +84,24 @@ Prototype racing motorcycles. Savage acceleration, long braking zones.
 
 | Route | Place | Type | Length | Width | Corners | Climb | Steepest | Events |
 |---|---|---|---|---|---|---|---|---|
-| Tokyo Bay Climb | Tokyo, Japan | Point-to-point road (up and down) | 7.59 km | 11.4 m | 12 | 140 m | 4.5% | Time trial, Touge duel, Free drive |
-| Akagane Pass | Gunma, Japan | Point-to-point road (up and down) | 3.71 km | 7.2 m | 18 | 207 m | 7.6% | Time trial, Touge duel, Free drive |
-| Sarre 24 | Pays de la Loire, France | Endurance circuit | 13.18 km | 12.5 m | 23 | 23 m | 1.7% | 24-hour race, Race, Time trial, Free drive |
-| Nilgiri Thirty-Six | Tamil Nadu, India | Point-to-point road (up and down) | 6.41 km | 6.8 m | 42 | 469 m | 9.0% | Time trial, Touge duel, Free drive |
-| Araku Ghat | Andhra Pradesh, India | Point-to-point road (up and down) | 6.53 km | 7.4 m | 20 | 285 m | 6.0% | Time trial, Touge duel, Free drive |
-| Changla High Road | Ladakh, India | Point-to-point road (up and down) | 5.91 km | 7 m | 15 | 291 m | 6.5% | Time trial, Touge duel, Free drive |
-| Deccan International | Uttar Pradesh, India | Circuit | 5.12 km | 14 m | 25 | 36 m | 6.3% | Race, Time trial, Free drive |
-| Coromandel Circuit | Tamil Nadu, India | Circuit | 3.72 km | 11 m | 17 | 4 m | 0.4% | Race, Time trial, Free drive |
-| Hyderabad Lakeside | Telangana, India | Street circuit | 2.83 km | 10.5 m | 15 | 5 m | 0.8% | Race, Time trial, Free drive |
-| Quarter Mile International | Texas, USA | Drag strip | 0.40 km | 18 m | 0 | 0 m | 0.0% | Drag race, Free drive |
-| Aerodrome 1000 | Lincolnshire, England | Drag strip | 1.00 km | 24 m | 0 | 0 m | 0.0% | Drag race, Free drive |
-| Rann Salt Speedway | Gujarat, India | Top-speed run | 8.40 km | 34 m | 0 | 0 m | 0.0% | Top speed, Free drive |
-| Saxony Velocity Straight | Lower Saxony, Germany | Top-speed run | 6.50 km | 15 m | 0 | 0 m | 0.0% | Top speed, Free drive |
-| Eifel Forest Ring | Rhineland-Palatinate, Germany | Circuit | 12.35 km | 9.4 m | 37 | 170 m | 7.5% | Race, Time trial, Free drive |
-| Port Azur | Côte d’Azur, France | Street circuit | 3.34 km | 10 m | 19 | 40 m | 11.0% | Race, Time trial, Free drive |
-| Lombardy Royal Park | Lombardy, Italy | Circuit | 5.76 km | 12 m | 18 | 10 m | 1.3% | Race, Time trial, Free drive |
-| Stella Alpina Pass | South Tyrol, Italy | Point-to-point road (up and down) | 4.56 km | 6.9 m | 24 | 323 m | 9.0% | Time trial, Touge duel, Free drive |
-| Southern Cape GP | Victoria, Australia | Circuit | 4.44 km | 13 m | 20 | 26 m | 2.7% | Race, Time trial, Free drive |
+| Tokyo Bay Climb | Tokyo, Japan | Point-to-point road (up and down) | 7.59 km | 11.4 m | 12 | 140 m | 4.5% | Time trial, Touge duel, Free roam |
+| Akagane Pass | Gunma, Japan | Point-to-point road (up and down) | 3.71 km | 7.2 m | 18 | 207 m | 7.6% | Time trial, Touge duel, Free roam |
+| Sarre 24 | Pays de la Loire, France | Endurance circuit | 13.18 km | 12.5 m | 23 | 23 m | 1.7% | 24-hour race, Race, Time trial, Free roam |
+| Nilgiri Thirty-Six | Tamil Nadu, India | Point-to-point road (up and down) | 6.41 km | 6.8 m | 42 | 469 m | 9.0% | Time trial, Touge duel, Free roam |
+| Araku Ghat | Andhra Pradesh, India | Point-to-point road (up and down) | 6.53 km | 7.4 m | 20 | 285 m | 6.0% | Time trial, Touge duel, Free roam |
+| Changla High Road | Ladakh, India | Point-to-point road (up and down) | 5.91 km | 7 m | 15 | 291 m | 6.5% | Time trial, Touge duel, Free roam |
+| Deccan International | Uttar Pradesh, India | Circuit | 5.12 km | 14 m | 25 | 36 m | 6.3% | Race, Time trial, Free roam |
+| Coromandel Circuit | Tamil Nadu, India | Circuit | 3.72 km | 11 m | 17 | 4 m | 0.4% | Race, Time trial, Free roam |
+| Hyderabad Lakeside | Telangana, India | Street circuit | 2.83 km | 10.5 m | 15 | 5 m | 0.8% | Race, Time trial, Free roam |
+| Quarter Mile International | Texas, USA | Drag strip | 0.40 km | 18 m | 0 | 0 m | 0.0% | Drag race, Free roam |
+| Aerodrome 1000 | Lincolnshire, England | Drag strip | 1.00 km | 24 m | 0 | 0 m | 0.0% | Drag race, Free roam |
+| Rann Salt Speedway | Gujarat, India | Top-speed run | 8.40 km | 34 m | 0 | 0 m | 0.0% | Top speed, Free roam |
+| Saxony Velocity Straight | Lower Saxony, Germany | Top-speed run | 6.50 km | 15 m | 0 | 0 m | 0.0% | Top speed, Free roam |
+| Eifel Forest Ring | Rhineland-Palatinate, Germany | Circuit | 12.35 km | 9.4 m | 37 | 170 m | 7.5% | Race, Time trial, Free roam |
+| Port Azur | Côte d’Azur, France | Street circuit | 3.34 km | 10 m | 19 | 40 m | 11.0% | Race, Time trial, Free roam |
+| Lombardy Royal Park | Lombardy, Italy | Circuit | 5.76 km | 12 m | 18 | 10 m | 1.3% | Race, Time trial, Free roam |
+| Stella Alpina Pass | South Tyrol, Italy | Point-to-point road (up and down) | 4.56 km | 6.9 m | 24 | 323 m | 9.0% | Time trial, Touge duel, Free roam |
+| Southern Cape GP | Victoria, Australia | Circuit | 4.44 km | 13 m | 20 | 26 m | 2.7% | Race, Time trial, Free roam |
 
 ### Descriptions, surfaces and safety
 
@@ -136,7 +149,7 @@ Prototype racing motorcycles. Savage acceleration, long braking zones.
 - **24-hour race:** A full day and night in 12 minutes. Manage fuel and tyres, and pit.
 - **Drag race:** Wait for green. Elapsed time and trap speed decide it.
 - **Top speed:** One run to set your highest speed.
-- **Free drive:** No clock and no rivals.
+- **Free roam:** No clock and no rivals.
 
 ## Adding content
 
