@@ -34,7 +34,7 @@ export class Terrain{
     this.falls=this.pickFalls();if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
       for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,B=abs(b)+26*(this.n(x*.045,z*.045)-.5),w=smooth(-30,-10,a)*(1-smooth(30,150,a+14*(B/40)**2))*(1-smooth(16,84,B))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)*(1-.55*smooth(8,70,B))*(1-.35*smooth(20,120,a))+5*(this.n(x*.06+9,z*.06)-.5)*smooth(9,24,B)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       h[q]=y}
-    this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[]
+    this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[];this.outcrops();this.canopy()
   }
   height(x,z){const u=clamp((x-this.x0)/this.cell,0,this.nx-1.001),v=clamp((z-this.z0)/this.cell,0,this.nz-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,h=this.h,n=this.nx;return mix(mix(h[j*n+i],h[j*n+i+1],a),mix(h[(j+1)*n+i],h[(j+1)*n+i+1],a),b)}
   slope(x,z,o=[0,0]){const e=2.2;o[0]=(this.height(x+e,z)-this.height(x-e,z))/(2*e);o[1]=(this.height(x,z+e)-this.height(x,z-e))/(2*e);return o}
@@ -55,7 +55,29 @@ export class Terrain{
       if(placed.some(q=>hypot(q[0]-p.x,q[1]-p.z)<(q[2]+rad)*.82))continue;const y=this.height(p.x,p.z);if(this.th.water&&y<this.lo-3)continue;placed.push([p.x,p.z,rad]);this.buildings.push({x:p.x,y,z:p.z,w,h,l,yaw:p.yaw,side,road:t.y[p.i],q})}
     this.trees=this.trees.filter(a=>!this.buildings.some(b=>hypot(a.x-b.x,a.z-b.z)<hypot(b.w,b.l)/2+2))
   }
-  collide(){const put=(x,z,r,o)=>{for(let i=floor((x-r)/20);i<=floor((x+r)/20);i++)for(let j=floor((z-r)/20);j<=floor((z+r)/20);j++){const k=i+','+j;if(!this.grid.has(k))this.grid.set(k,[]);this.grid.get(k).push(o)}}
+  // Trees that lean in over the road, in stretches, so woods close overhead.
+  grove(){
+    const t=this.t,th=this.th;if(!(th.shrub>=.9)||this.dem||t.def.type!=='road')return;const R=rng(seedOf(t.id)+505),W=t.half+t.run,n=floor(t.len*.2)
+    for(let i=0;i<n;i++){const s=R()*t.len,side=R()<.5?-1:1,p=place(t,s,side*(W+2.3+R()*5.5)),r=[R(),R(),R(),R()];if(this.n(s*.0062+9,2.5)<.42)continue;const [q,qi]=nearestDistance(t,p.x,p.z);if(q<W+2.2||this.open[p.i]>.3&&side===this.out[p.i])continue;void qi
+      if(this.falls.some(f=>hypot(p.x-f.x,p.z-f.z)<20)||this.trees.some(a=>abs(a.x-p.x)<2.6&&abs(a.z-p.z)<2.6))continue;const y=this.height(p.x,p.z);if(th.water&&y<this.lo-3.5)continue
+      this.trees.push({x:p.x,y:y-.15,z:p.z,s:.95+r[0]*.6,a:r[1]*6.28,c:r[2],kind:th.mixTree&&r[3]<.45?th.mixTree:th.tree})}
+  }
+  // Rock faces beside the road wherever the hill climbs straight from the verge.
+  outcrops(){
+    const t=this.t,th=this.th,o=this.crags=[];if(!(th.stone>.3)||this.dem||!th.bank||t.def.type!=='road')return;const R=rng(seedOf(t.id)+606),W=t.half+t.run+.55
+    for(const side of [1,-1])for(let s=20;s<t.len-20;s+=1.6+R()*.6){
+      const a=place(t,s,side*(W+2.5)),y0=t.y[a.i],up=this.height(...(b=>[b.x,b.z])(place(t,s,side*(W+19))))-y0,m=this.n(s*.0125+side*20,6.1)*.7+this.n(s*.047+side*9,1.7)*.3,k=smooth(.44,.62,m+.05*th.stone)*smooth(2.2,5.5,up);if(k<.12)continue
+      if(this.spots.some(q=>hypot(a.x-q.x,a.z-q.z)<16)||this.falls.some(f=>hypot(a.x-f.x,a.z-f.z)<26))continue
+      const top=min(up*1.12,1.2+k*6.2*(.75+.5*this.n(s*.09,side*4)));let y=-.35,q=0;while(y<top&&q<7){const z=(1.7+R()*1.5)*(1-.04*q)*(.72+.28*k),sy=z*(.62+R()*.3),n=W+z*.46+q*(.7+R()*.45)+R()*.4+(q?0:.05),p=place(t,s+(R()-.5)*.9,side*n);if(nearestDistance(t,p.x,p.z)[0]>=t.half+t.run+z*.42+.1)o.push({x:p.x,y:y0+y+sy*.42,z:p.z,s:z,h:sy,a:p.yaw+PI/2+(R()-.5)*.7,t:R(),k:floor(R()*5),i:p.i,low:q===0});y+=sy*.62;q++}}
+    for(const c of o)if(c.low)this.put(c.x,c.z,c.s*.44,{x:c.x,z:c.z,r:c.s*.44})
+  }
+  // How closed the canopy is over each point of the road, 0 to 1.
+  canopy(){
+    const t=this.t,n=t.n,a=new Float32Array(n),W=t.half+t.run,o=this.shade=new Float32Array(n);if(this.th.shrub>=.3)for(const e of this.trees){if(e.kind==='rock'||e.kind==='palm')continue;const [d,i]=nearestDistance(t,e.x,e.z);if(i>=0&&d<W+11)a[i]+=e.s*(1-.055*max(0,d-W))}
+    const w=max(1,floor(26/t.ds));let sum=0;for(let i=-w;i<n+w;i++){const g=j=>t.closed?a[(j+n*2)%n]:a[j]||0;sum+=g(i+w)-(i>-w?g(i-w-1):0);if(i>=0&&i<n)o[i]=clamp(sum/(w*2+1)/t.ds/.26,0,1)}
+  }
+  put(x,z,r,o){for(let i=floor((x-r)/20);i<=floor((x+r)/20);i++)for(let j=floor((z-r)/20);j<=floor((z+r)/20);j++){const k=i+','+j;if(!this.grid.has(k))this.grid.set(k,[]);this.grid.get(k).push(o)}}
+  collide(){const put=this.put.bind(this)
     for(const a of this.trees){const r=(a.kind==='rock'?.85:.34)*a.s;put(a.x,a.z,r,{x:a.x,z:a.z,r})}for(const b of this.buildings)put(b.x,b.z,hypot(b.w,b.l)/2,b)}
   // Deepest contact between a circle and trees or buildings: [nx, nz, depth].
   hit(x,z,r){

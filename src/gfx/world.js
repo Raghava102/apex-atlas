@@ -275,7 +275,7 @@ export class World{
     // Below the horizon the same lamp becomes moonlight.
     const moon=night>.7;this.dir.copy(moon?new T.Vector3(-.4,.75,.35).normalize():dirv);if(this.dir.y<.07)this.dir.y=.07,this.dir.normalize()
     this.sun.color.set(moon?0x9db8e8:0xff9a55).lerp(C(0xffe7c6),moon?0:smooth(.05,.5,h));this.sun.intensity=(moon?.38:mix(.05,4.6,smooth(-.05,.34,h)))*this.season.sun
-    this.hemi.color.copy(u.top.value).lerp(u.hor.value,.55).lerp(C(0xffffff),.15);this.hemi.groundColor.copy(C(this.th.ground[0])).multiplyScalar(mix(.25,.7,day));this.hemi.intensity=(mix(1.1,.95,day)+(1-min(1,this.season.sun))*1.5*day)+(this.isDeck?3.2*night:.4*night)
+    this.hemi.color.copy(u.top.value).lerp(u.hor.value,.55).lerp(C(0xffffff),.15);this.hemi.groundColor.copy(C(this.th.ground[0])).multiplyScalar(mix(.25,.7,day));this.hemi.intensity=(mix(1.1,.95,day)+(1-min(1,this.season.sun))*1.5*day)+(this.isDeck?3.2*night:.4*night);this.sky0=this.hemi.intensity
     this.scene.fog.color.copy(u.hor.value).lerp(u.top.value,.16);if(this.isDeck)this.scene.fog.color.lerp(C(0x2a2530),night*.6);this.airU.value.copy(this.scene.fog.color).lerp(u.glow.value,.08*(1-night));this.night=night;this.fallMat?.uniforms.light.value.setScalar(mix(.1,1,day))
     for(const [m,k] of this.nightMats)m.emissiveIntensity=k*smooth(.15,.7,night+dusk*.5);if(this.pool)this.pool.opacity=.2*smooth(.2,.8,night+dusk*.35);this.weather.light(mix(.09,1,day))
     return true

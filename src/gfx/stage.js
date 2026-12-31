@@ -79,7 +79,13 @@ export class Stage{
   // Other players come and go, so their cars load on demand.
   sync(list){for(const p of list)if(!this.remote.has(p)){const h={o:null};this.remote.set(p,h);loadVehicle(p.d.v,{color:p.paint,lod:true}).then(o=>{if(this.remote?.get(p)!==h)return;h.o=o;h.tag=label(p.name);o.root.add(h.tag);this.scene.add(o.root)})}
     for(const [p,h] of this.remote)if(!list.includes(p)){if(h.o){this.scene.remove(h.o.root);free(h.o.root)}this.remote.delete(p)}}
-  relight(){const w=this.world;this.r.toneMappingExposure=mix(1.22,1.75,Math.min(1,Math.max(0,1-w.skyU.sun.value.y*2.2)))*(w.night>.6?.72:1)*(w.season.rain?1.12:1);if(this.film){const u=this.film.uniforms,S=w.season,d=1-w.night;u.sun.value.copy(w.skyU.sun.value);u.sunC.value.copy(w.sun.color).multiplyScalar(w.night>.7?0:Math.min(2.6,w.sun.intensity*.55));u.airC.value.copy(w.scene.fog.color).multiplyScalar(.92);u.mist.value=(w.isDeck||w.th.flat?.0003:w.th.shrub>.8?.0042:.002)*Math.min(2.2,.55+.45*S.fog);u.base.value=w.lo;u.fall.value=w.th.hill>50?46:26;u.shaft.value=(w.isDeck||w.night>.6?0:w.th.shrub?1:.45)*(S.rain?.25:S.fog>3?.8:1);u.rays.value=S.rain?.12:S.fog>3?.25:w.isDeck?.25:2.1*d}const s=new T.Scene(),m=w.skyMesh.clone();s.add(m);const g=new T.Mesh(new T.CircleGeometry(90,24),new T.MeshBasicMaterial({color:w.hemi.groundColor.clone().multiplyScalar(.5+.5*(1-w.night))}));g.rotation.x=-PI/2;g.position.y=-3;s.add(g);this.scene.environment=this.env(s);this.scene.environmentIntensity=mix(.8,1.4,w.night);const on=w.night>.35||w.season.fog>2;setHeadlights(on);this.head.intensity=on?380:0;this.headOn=on;if(this.bloom)this.bloom.strength=mix(.12,.42,w.night)}
+  // Under a closed canopy the open sky counts for less, so sunbeams and the
+  // light at the end of the trees stand out. Eased, as eyes would.
+  woods(dt,c){
+    const w=this.world,L=w.land,i=c.r?.i??0,q=(L.shade?.[i]||0)*(1-w.night)*(w.season.thin??1);this.wood=this.snap||this.wood===undefined||this.fresh!==w?q:this.wood+(q-this.wood)*Math.min(1,dt*.9);this.fresh=w;const k=this.wood
+    w.hemi.intensity=w.sky0*(1-.4*k);this.scene.environmentIntensity=mix(.8,1.4,w.night)*(1-.28*k);if(this.film)this.film.uniforms.mist.value=this.mist0*(1+.55*k)
+  }
+  relight(){const w=this.world;this.r.toneMappingExposure=mix(1.22,1.75,Math.min(1,Math.max(0,1-w.skyU.sun.value.y*2.2)))*(w.night>.6?.72:1)*(w.season.rain?1.12:1);if(this.film){const u=this.film.uniforms,S=w.season,d=1-w.night;u.sun.value.copy(w.skyU.sun.value);u.sunC.value.copy(w.sun.color).multiplyScalar(w.night>.7?0:Math.min(2.6,w.sun.intensity*.55));u.airC.value.copy(w.scene.fog.color).multiplyScalar(.92);u.mist.value=(w.isDeck||w.th.flat?.0003:w.th.shrub>.8?.0042:.002)*Math.min(2.2,.55+.45*S.fog);this.mist0=u.mist.value;u.base.value=w.lo;u.fall.value=w.th.hill>50?46:26;u.shaft.value=(w.isDeck||w.night>.6?0:w.th.shrub?1:.45)*(S.rain?.25:S.fog>3?.8:1);u.rays.value=S.rain?.12:S.fog>3?.25:w.isDeck?.25:2.1*d}const s=new T.Scene(),m=w.skyMesh.clone();s.add(m);const g=new T.Mesh(new T.CircleGeometry(90,24),new T.MeshBasicMaterial({color:w.hemi.groundColor.clone().multiplyScalar(.5+.5*(1-w.night))}));g.rotation.x=-PI/2;g.position.y=-3;s.add(g);this.scene.environment=this.env(s);this.scene.environmentIntensity=mix(.8,1.4,w.night);const on=w.night>.35||w.season.fog>2;setHeadlights(on);this.head.intensity=on?380:0;this.headOn=on;if(this.bloom)this.bloom.strength=mix(.12,.42,w.night)}
   unload(){this.token++;if(!this.world)return;if(!this.car){this.world.dispose();this.world=null;return}this.world.dispose();for(const o of [this.car,this.ghost,...this.rivals,...(this.cars||[]),...[...(this.remote||new Map()).values()].map(h=>h.o)])if(o){this.scene.remove(o.root);free(o.root)}this.fx.dispose();this.head.removeFromParent();this.head.target.removeFromParent();this.world=this.car=this.ghost=null;this.rivals=[];this.cars=[];this.remote=new Map()}
   draw(dt,{lookBack=false,frozen=false}={}){
     const s=this.s,c=s.car,w=this.world;if(s.dayRate&&w.setTime(s.day))this.relight()
@@ -90,8 +96,8 @@ export class Stage{
     if(this.ghost){const g=s.ghost&&s.lap>0?ghostAt(s.ghost,s.lapTime):null;this.ghost.root.visible=!!g&&Math.hypot(g.x-c.x,g.z-c.z)>3.5;if(g)pose(this.ghost,{...g,u:0},dt)}
     if(!frozen)this.fx.update(dt,c,this.car,s.t)
     this.camera(dt,c,lookBack);const vx=this.vel||(this.vel=new V());vx.set(sin(c.yaw)*c.u+cos(c.yaw)*c.v,0,cos(c.yaw)*c.u-sin(c.yaw)*c.v);w.update(this.eye,this.car.root.position,dt,vx);if(this.speedPass){this.speedPass.enabled=this.view<4&&c.kmh>150;this.speedPass.uniforms.k.value=clamp((c.kmh-150)/250,0,1)*.03}
-    this.gleam();this.reflect()
-    if(this.film){const h=w.sun.shadow,u=this.film.uniforms;u.sMap.value=h.map?.depthTexture||null;u.sMat.value=h.matrix;u.lit.value=h.map?u.shaft.value:0;u.lamp.value.copy(w.dir)}
+    this.woods(dt,c);this.gleam();this.reflect()
+    if(this.film){const h=w.sun.shadow,u=this.film.uniforms;u.sMap.value=h.map?.depthTexture||null;u.sMat.value=h.matrix;u.lit.value=h.map?u.shaft.value*(1+1.1*(this.wood||0)):0;u.lamp.value.copy(w.dir)}
     if(this.composer)this.composer.render(dt);else this.r.render(this.scene,this.cam)
   }
   camera(dt,c,back){
