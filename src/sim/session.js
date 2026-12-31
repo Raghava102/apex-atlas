@@ -173,7 +173,10 @@ export class Session{
     if(this.pit){this.pit.left-=dt;if(this.pit.left<=0){c.fuel=1;c.wear=0;this.stops++;this.pit=null;this.pitted=this.time;this.emit('pitout')}return}
     if(this.inBox&&c.u<1.2&&this.time-(this.pitted??-99)>12){this.pit={left:6,total:6};this.emit('pitin')}
   }
-  bumpTraffic(){const c=this.car;for(const o of this.traffic.cars){if(!o.live)continue;const dx=c.x-o.pos.x,dz=c.z-o.pos.z;if(Math.abs(dx)>6||Math.abs(dz)>6)continue;const s=Math.sin(o.pos.yaw),k=Math.cos(o.pos.yaw),a=dx*s+dz*k,b=dx*k-dz*s,L=(o.d.v.long+this.d.v.long)/2,W=(o.d.v.wide+this.d.v.wide)/2,px=L-abs(a),pz=W-abs(b);if(px<=0||pz<=0)continue;const m=pz<px?[k*sign(b),-s*sign(b),pz]:[s*sign(a),k*sign(a),px],h=c.u;c.bump(m[0],m[1],m[2],0);if(abs(h)>3){o.wreck=5;this.emit('contact',{v:abs(h)})}c.sync()}}
+  bumpTraffic(){const c=this.car;for(const o of this.traffic.cars){if(!o.live)continue;const dx=c.x-o.pos.x,dz=c.z-o.pos.z;if(Math.abs(dx)>6||Math.abs(dz)>6)continue;const s=Math.sin(o.pos.yaw),k=Math.cos(o.pos.yaw),a=dx*s+dz*k,b=dx*k-dz*s,L=(o.d.v.long+this.d.v.long)/2,W=(o.d.v.wide+this.d.v.wide)/2,px=L-abs(a),pz=W-abs(b);if(px<=0||pz<=0)continue;const m=pz<px?[k*sign(b),-s*sign(b),pz]:[s*sign(a),k*sign(a),px],h=c.u;
+    // Running into the back of a car shoves it along; a hard hit makes it pull over.
+    if(px<=pz&&a*o.dir<0&&h>=0&&Math.cos(c.yaw-o.pos.yaw-o.yawOff)>.7){c.x+=m[0]*m[2];c.z+=m[1]*m[2];const rel=h-o.u;if(rel>0){const u=(h*this.d.kg+o.u*o.d.kg)/(this.d.kg+o.d.kg);c.u=u-rel*.06;o.u=u+rel*.06;c.hit=max(c.hit,min(1,rel/14));c.lastImpact=rel*.6;if(rel>1.5)this.emit('contact',{v:rel});if(rel>4&&o.wreck<=0)o.wreck=5}c.sync();continue}
+    c.bump(m[0],m[1],m[2],0);if(abs(h)>3&&o.wreck<=0)o.wreck=5;if(abs(h)>3)this.emit('contact',{v:abs(h)});c.sync()}}
   collide(){
     const c=this.car,t=this.t
     for(const r of this.rivals){
