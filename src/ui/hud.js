@@ -1,0 +1,35 @@
+import {fit} from './maps.js'
+import {fmt} from '../store.js'
+import {ghostAt} from '../sim/session.js'
+const $=(s,e=document)=>e.querySelector(s)
+export class Hud{
+  constructor(app){this.app=app;this.el=$('#hud');this.msg=0}
+  mount(s,touch){
+    this.s=s;const race=s.rivals.length>0,e=s.mode==='endurance'
+    this.el.innerHTML=`<div class="tl">${race?`<p class="pos"><b id="pos">1</b>/${s.rivals.length+1}</p>`:''}<p class="lap" id="lap"></p><p class="time" id="time">0:00.000</p><p class="delta" id="delta"></p><p class="best" id="best"></p>${e?`<p class="clock" id="clock"></p><div class="gauge"><span>Fuel</span><i><b id="fuel"></b></i></div><div class="gauge"><span>Tyres</span><i><b id="wear"></b></i></div>`:''}</div>
+    <canvas id="mini" width="300" height="300" aria-label="Route map"></canvas><div class="prog"><i id="prog"></i></div><p id="msg" role="status"></p><div id="tree" ${s.mode==='drag'?'':'hidden'}>${'<i></i>'.repeat(5)}</div>
+    <div class="cluster"><div class="rev"><i id="rev"></i></div><p class="speed"><b id="speed">0</b><span>${s.units}</span></p><p class="gear" id="gear">N</p></div>
+    <div class="top"><button data-h="map">Map</button><button data-h="camera">Camera</button><button data-h="pause">Pause</button></div>
+    ${touch?`<div class="touch"><button data-t="left" aria-label="Steer left">◀</button><button data-t="right" aria-label="Steer right">▶</button><button data-t="hand" aria-label="Handbrake">P</button><button data-t="brake" aria-label="Brake">Brake</button><button data-t="gas" aria-label="Accelerate">Gas</button></div>`:''}`
+    this.el.hidden=false;this.q={};for(const k of ['pos','lap','time','delta','best','clock','fuel','wear','speed','gear','rev','prog','msg'])this.q[k]=$('#'+k,this.el);this.last={}
+    this.el.onclick=e=>{const b=e.target.closest('[data-h]');if(b)this.app.act(b.dataset.h);b?.blur()}
+    const c=$('#mini'),g=this.g=c.getContext('2d'),t=s.t,f=this.f=fit(t,300,300,26).f,b=document.createElement('canvas');b.width=b.height=300;const x=b.getContext('2d');x.lineJoin='round';for(const [w,col] of [[11,'rgba(12,18,30,.75)'],[5,'#fff']]){x.lineWidth=w;x.strokeStyle=col;x.beginPath();for(let i=0;i<t.n;i+=2){const p=f(t.x[i],t.z[i]);i?x.lineTo(...p):x.moveTo(...p)}if(t.closed)x.closePath();x.stroke()}this.base=b;void g
+  }
+  text(k,v){if(this.last[k]!==v&&this.q[k]){this.last[k]=v;this.q[k].textContent=v}}
+  say(m,ms=1500,cls=''){this.q.msg.textContent=m;this.q.msg.className=cls;this.msg=performance.now()+ms}
+  update(){
+    const s=this.s,c=s.car,k=s.units==='mph'?.62137:1,now=performance.now();this.text('speed',String(Math.round(c.kmh*k)));this.text('gear',c.reverse?'R':s.state==='grid'&&s.mode!=='drag'?'N':String(c.gear+1));this.q.rev.style.transform=`scaleX(${Math.min(1,c.rpm/c.d.red)})`;this.q.rev.className=c.rpm>c.d.red*.93?'hot':''
+    if(this.q.pos)this.text('pos',String(s.place));const t=s.t
+    this.text('lap',s.mode==='race'?`Lap ${Math.max(1,Math.min(s.laps,s.lap))} of ${s.laps}`:s.mode==='endurance'?`Lap ${Math.max(1,s.lap)}`:s.mode==='trial'?(s.lap===0?'Out lap':t.closed?`Lap ${s.lap}`:t.reverse?'Downhill':'Uphill')+(s.valid?'':' – not counted'):s.mode==='free'?t.def.name:`${Math.round(s.progress*100)}%`)
+    this.text('time',s.mode==='free'?'':s.mode==='endurance'?fmt(s.duration-s.time).slice(0,-4)+' left':fmt(s.mode==='trial'?s.lapTime:s.time));if(s.best!=null&&s.mode!=='race')this.text('best','Best '+fmt(s.best))
+    if(this.q.clock){const h=s.day/3600;this.text('clock',String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0'));this.q.fuel.style.transform=`scaleX(${c.fuel})`;this.q.wear.style.transform=`scaleX(${1-c.wear})`;this.q.fuel.className=c.fuel<.2?'hot':'';this.q.wear.className=c.wear>.75?'hot':''}
+    if(now>(this.dn||0)){this.dn=now+240;let d='';if(s.ghost&&s.lap>0&&s.mode==='trial'){const g=this.gap();if(g!==null)d=(g>0?'+':'−')+Math.abs(g).toFixed(2);this.q.delta.className='delta '+(g>0?'worse':'better')}this.text('delta',d);if(s.wrong>1.2)this.say('Wrong way',400,'warn');else if(s.stuck>2.2)this.say('Press R to reset',500);else if(c.fuel<=0)this.say('Out of fuel. Coast to the pit bay',500,'warn');else if(s.pit)this.say('Refuelling and changing tyres',400)}
+    if(now>this.msg&&this.q.msg.textContent)this.q.msg.textContent='';this.q.prog.style.transform=`scaleX(${s.progress})`
+    const g=this.g;g.clearRect(0,0,300,300);g.drawImage(this.base,0,0);const dot=(x,z,r,col)=>{const p=this.f(x,z);g.beginPath();g.arc(p[0],p[1],r,0,7);g.fillStyle=col;g.fill();g.lineWidth=3;g.strokeStyle='#16223a';g.stroke()};for(const r of s.rivals)dot(r.pos.x,r.pos.z,7,'#f5b400');dot(c.x,c.z,10,'#d8322a')
+    if(s.mode==='drag'){const L=this.el.querySelectorAll('#tree i'),n=s.state==='grid'?s.count:0;L.forEach((e,i)=>e.className=i<3?(s.state==='grid'&&n<1.5-i*.5&&n>0?'amber':''):i===3?(s.state!=='grid'&&!s.foul?'green':''):(s.foul?'red':''))}
+  }
+  // Time gap to the ghost at the same place on the road.
+  gap(){const s=this.s,g=s.ghost,c=s.car,n=g.length/6;let i=Math.min(this.gi||0,n-1),b=Infinity,bi=i;for(let q=Math.max(0,i-40);q<Math.min(n,i+80);q++){const d=(g[q*6+1]-c.x)**2+(g[q*6+3]-c.z)**2;if(d<b){b=d;bi=q}}if(s.lapTime<1)bi=0;this.gi=bi;return b>3600?null:s.lapTime-g[bi*6]}
+  hide(){this.el.hidden=true;this.el.innerHTML=''}
+}
+void ghostAt
