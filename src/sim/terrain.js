@@ -30,7 +30,7 @@ export class Terrain{
     if(th.hill>8&&!dem)for(let k=0,mv=1;mv&&k<[50,75,90][detail];k++){mv=0;for(let j=1;j<nz-1;j++){const J=k&1?nz-1-j:j;for(let I=1;I<nx-1;I++){const i=k&1?nx-1-I:I,a=J*nx+i,d=near[a];if(d<edge){for(const o of [a-1,a+1,a-nx,a+nx])if(near[o]>=edge&&h[a]-h[o]>cell*1.05){h[o]=h[a]-cell*1.05;mv=1}continue}const lim=cell*(d<edge+16?1.25:.72);let g=0,b=0;for(const o of [a-1,a+1,a-nx,a+nx]){const e=h[a]-h[o];if(e>g){g=e;b=o}}if(g>lim){const m=(g-lim)*.5;mv=1;h[a]-=m;if(near[b]>=edge)h[b]+=m}}}}
     // Waterfall cliffs go in last so weathering leaves them sharp.
     if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
-      for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx;y+=f.h*smooth(-1,7,a)*(1-smooth(60,150,a))*(1-smooth(26,70,abs(b)))*smooth(edge,edge+8,d);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
+      for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,w=smooth(-30,-10,a)*(1-smooth(60,150,a))*(1-smooth(24,72,abs(b)))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       h[q]=y}
     this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[]
   }
