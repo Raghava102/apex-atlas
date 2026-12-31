@@ -13,7 +13,7 @@ import {buildTrack} from './sim/track.js'
 import {Session} from './sim/session.js'
 import {TICK} from './sim/physics.js'
 import {Terrain} from './sim/terrain.js'
-import {seasonTrack,seasonById} from './sim/seasons.js'
+import {seasonTrack,seasonFor} from './sim/seasons.js'
 import {setLive,getLive} from './sim/tracks.js'
 import {forget} from './sim/track.js'
 import {Net} from './net/link.js'
@@ -34,7 +34,7 @@ class App{
   preview(){const d=this.store.d,v=byId(d.veh);this.stage.showVehicle(v,d.colors[v.id])}
   // Load a route and start. A room passes its own settings in `room`.
   async play(room=null){
-    const d=this.store.d,real=!room&&this.ui.region==='Real roads'&&getLive(),def=room?trackById(room.set.track):real||trackById(d.track),v=byId(room?room.veh:d.veh),mode=room?room.set.mode:d.mode,season=room?room.set.season:d.season,id=this.run=(this.run||0)+1
+    const d=this.store.d,real=!room&&this.ui.region==='Real roads'&&getLive(),def=room?trackById(room.set.track):real||trackById(d.track),v=byId(room?room.veh:d.veh),mode=room?room.set.mode:d.mode,season=seasonFor(def,room?room.set.season:d.season),id=this.run=(this.run||0)+1
     this.state='load';this.real?.close();this.ui.loading(def.name);this.sound.start();const note=m=>{const e=document.querySelector('#step');if(e)e.textContent=m},wait=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,20)));await wait()
     try{
       const base=buildTrack(def,def.type==='road'&&(room?room.set.rev:d.rev)),t=seasonTrack(base,season),rk=t.key+'|'+v.id;this.gkey=rk;note('Shaping the terrain');await wait();const land=new Terrain(base,{roam:mode==='free',detail:this.stage.q.detail,dem:real?this.realData.dem:null})
@@ -134,4 +134,3 @@ class App{
 }
 const app=new App()
 if(import.meta.env.DEV)window.app=app
-void seasonById

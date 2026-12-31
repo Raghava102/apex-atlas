@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Flora,grown} from './flora.js'
 import {vista} from './vista.js'
+import {Scenery} from './scenery.js'
 import {rng,seedOf,clamp,mix,smooth,place,nearestDistance} from '../sim/track.js'
 import {noise2,fbm} from '../sim/terrain.js'
 import {seasons,puddles} from '../sim/seasons.js'
@@ -46,7 +47,7 @@ export class World{
     this.scene=scene;this.t=track;this.land=land;this.th=land.th;this.season=track.season||seasons[0];this.photo=photo;this.g=new T.Group();scene.add(this.g);this.R=rng(seedOf(track.id));this.q=q;this.quality=q.detail;this.chunks=[];this.nightMats=[]
     this.n=land.n;this.isDeck=!!land.deck;this.lo=land.lo;for(const k of ['x0','z0','cell','nx','nz','h'])this[k]=land[k]
     this.u={time:{value:0},snow:{value:this.season.snow},wind:{value:.6+this.season.rain*.9},wet:{value:this.season.id==='grishma'?0:max(this.season.wet,this.th.wet||0)},rain:{value:this.season.rain},mirror:{value:null},mirrorOn:{value:0},res:{value:new T.Vector2(1,1)}}
-    this.airU={value:new T.Color(.5,.55,.6)};this.road();this.barriers();if(!land.roam&&!track.closed)this.ends();this.ground();this.water();this.props();this.sky();this.falls();if(land.roam)this.places();this.weather=new Weather(this.g,this.season,q,this.u)
+    this.airU={value:new T.Color(.5,.55,.6)};this.road();this.barriers();if(!land.roam&&!track.closed)this.ends();this.ground();this.water();this.props();this.sky();this.falls();if(land.roam)this.places();this.decor=new Scenery(this);this.weather=new Weather(this.g,this.season,q,this.u)
   }
   height(x,z){return this.land.height(x,z)}
   // Trees and grass arrive when their models have loaded.
@@ -126,7 +127,7 @@ export class World{
     const t=this.t,S=this.season,k=this.q.grass,R=this.R,W=t.half+(this.land.roam?.6:t.run+.4);if(this.isDeck||!k)return;const o=new T.Object3D(),col=new T.Color(),bare=this.th.flat||this.th.build||this.th.tree==='rock'
     if(!bare&&!S.snow){const g=new T.BufferGeometry(),p=[],u=[],n=[],ix=[];for(let i=0;i<3;i++){const a=i*PI/3,c=cos(a)*.55,s=sin(a)*.55,b=p.length/3;p.push(-c,0,-s,c,0,s,c,.62,s,-c,.62,-s);u.push(0,0,1,0,1,1,0,1);for(let q=0;q<4;q++)n.push(0,1,0);ix.push(b,b+1,b+2,b,b+2,b+3)}g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setIndex(ix)
       const m=this.dress(new T.MeshStandardMaterial({map:texture('reeds',{srgb:true,repeat:false}),alphaTest:.35,side:T.DoubleSide,roughness:.9,alphaToCoverage:this.q.msaa>0}),{sway:2,snow:false}),A=C(this.th.ground[0]),B=C(this.th.ground[1]);if(S.ground){A.lerp(C(S.ground[0]),S.mix);B.lerp(C(S.ground[1]),S.mix)}
-      for(let a=0;a<t.n;a+=14){const cnt=floor(110*k),im=new T.InstancedMesh(g,m,cnt);let q=0;for(let i=0;i<cnt;i++){const s=(a+R()*14)*t.ds,d=(R()<.3?t.half+.22+R()*max(.3,t.run*.9):W+.2+R()**2.2*13)*(R()<.5?-1:1),z=place(t,s,d);if(nearestDistance(t,z.x,z.z)[0]<t.half+.15||this.th.water&&this.height(z.x,z.z)<this.lo-4)continue;const y=abs(d)<t.half+t.run+1?min(z.y-.05,this.height(z.x,z.z)+.6):this.height(z.x,z.z);o.position.set(z.x,y-.05,z.z);o.rotation.y=R()*6;o.scale.setScalar((abs(d)<W?.32:.5)+R()*(abs(d)<W?.35:.8));o.updateMatrix();im.setMatrixAt(q,o.matrix);const fl=this.th.shrub>.3&&this.n(z.x*.09,z.z*.09)>.6&&R()<.6;im.setColorAt(q++,fl?col.set([0xc77f9c,0xd9a0b4,0xe0c24a,0xb890c8][floor(this.n(z.x*.02+9,z.z*.02)*4)%4]).multiplyScalar(1.1+R()*.5):col.copy(A).lerp(B,R()).multiplyScalar(1.5+R()*.7))}im.count=q;im.receiveShadow=true;im.computeBoundingSphere();this.chunk(im,t.x[a],t.z[a],-90)}}
+      for(let a=0;a<t.n;a+=14){const cnt=floor(110*k),im=new T.InstancedMesh(g,m,cnt);let q=0;for(let i=0;i<cnt;i++){const s=(a+R()*14)*t.ds,d=(R()<.3?t.half+.22+R()*max(.3,t.run*.9):W+.2+R()**2.2*13)*(R()<.5?-1:1),z=place(t,s,d);if(nearestDistance(t,z.x,z.z)[0]<t.half+.15||this.th.water&&this.height(z.x,z.z)<this.lo-4)continue;const y=abs(d)<t.half+t.run+1?min(z.y-.05,this.height(z.x,z.z)+.6):this.height(z.x,z.z);o.position.set(z.x,y-.05,z.z);o.rotation.y=R()*6;o.scale.setScalar((abs(d)<W?.32:.5)+R()*(abs(d)<W?.35:.8));o.updateMatrix();im.setMatrixAt(q,o.matrix);const fs=S.flowers||(S.id==='clear'?[0xc77f9c,0xd9a0b4,0xe0c24a,0xb890c8]:null),fl=fs&&this.th.shrub>.2&&this.n(z.x*.09,z.z*.09)>.72-.5*(S.bloom??.25)&&R()<.6+.3*(S.bloom??0);im.setColorAt(q++,fl?col.set(fs[floor(this.n(z.x*.02+9,z.z*.02)*fs.length)%fs.length]).multiplyScalar(1.1+R()*.5):col.copy(A).lerp(B,R()).multiplyScalar(1.5+R()*.7))}im.count=q;im.receiveShadow=true;im.computeBoundingSphere();this.chunk(im,t.x[a],t.z[a],-90)}}
     if((S.fall==='leaf'||S.fall==='petal')&&S.rate>.25){const g=new T.PlaneGeometry(.13,.15);g.rotateX(-PI/2);const m=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.8});for(let a=0;a<t.n;a+=12){const cnt=floor(210*S.rate*min(1.3,k)),im=new T.InstancedMesh(g,m,cnt);for(let i=0;i<cnt;i++){const s=(a+R()*12)*t.ds,e=R()<.72?t.half*(.7+R()*.5):t.half*R(),z=place(t,s,e*(R()<.5?-1:1));o.position.set(z.x,z.y+.02+R()*.015,z.z);o.rotation.set((R()-.5)*.5,R()*6,(R()-.5)*.5);o.scale.setScalar(.6+R()*.8);o.updateMatrix();im.setMatrixAt(i,o.matrix);im.setColorAt(i,col.set(S.petal[floor(R()*S.petal.length)]))}im.receiveShadow=true;im.computeBoundingSphere();this.chunk(im,t.x[a],t.z[a],-85)}}
   }
   // Sweep a cross-section of [offset, height] points along the road.
@@ -212,7 +213,7 @@ export class World{
     const b=new Batch(),grey=C(0xc9ccd0),dark=C(0x2a2d33),red=C(0xd8322a),seat=[0x1c4fa8,0xf2f1ec,0xc9271f,0xf0b51a]
     const gantry=(s,col)=>{const p=place(t,s,0),w=t.half+t.run*.4+1.2,P=(n)=>[p.x+cos(p.yaw)*n,p.z-sin(p.yaw)*n];for(const q of [w,-w]){const [x,z]=P(q);b.box(x,p.y-.4,z,.5,7,.5,p.yaw,dark)}b.box(p.x,p.y+6,p.z,w*2+.5,1.15,.6,p.yaw,col)}
     if(d.type!=='speed'||true){gantry(t.closed?0:t.start,red);if(!t.closed)gantry(t.finish,dark)}
-    if(circuit||d.type==='drag'){ // stands, pit building, sponsor boards
+    if(false){ // stands, pit building, sponsor boards
       const nst=d.type==='street'?4:7,spots=[[70,1],[130,1]];for(let i=0;i<nst;i++){const c=t.corners[floor(i/nst*t.corners.length)];if(c)spots.push([(c.a-4)*t.ds,c.dir>0?-1:1])}
       if(d.type==='drag'){spots.length=0;for(let i=0;i<6;i++)spots.push([60+i*62,i%2?1:-1],[60+i*62,i%2?-1:1])}
       for(const [s,side] of spots){const n=side*(W+13),p=place(t,s,n);if(nearestDistance(t,p.x,p.z)[0]<W+11)continue;const y=Math.min(p.y,this.height(p.x,p.z)+1),a=p.yaw+(side>0?PI/2:-PI/2);for(let r=0;r<8;r++){const o=-5+r*1.35;b.box(p.x+sin(a)*o,y-1,p.z+cos(a)*o,52,1.8+r*.72,1.35,a,C(seat[(r+floor(s/40))%4],.8))}b.box(p.x+sin(a)*3,y+10,p.z+cos(a)*3,54,.3,11,a,grey);for(const q of [-25,0,25])b.box(p.x+sin(a)*6+cos(a)*q,y,p.z+cos(a)*6-sin(a)*q,.4,10,.4,a,dark)}

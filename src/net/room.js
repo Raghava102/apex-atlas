@@ -3,8 +3,8 @@
 import {byId,cleanTune,vehicles,derive} from '../sim/vehicles.js'
 import {trackById,modesFor} from '../sim/tracks.js'
 import {buildTrack} from '../sim/track.js'
-import {seasons,seasonTrack} from '../sim/seasons.js'
-export const MAX=10,VERSION=2,ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+import {seasonFor,seasons,seasonTrack} from '../sim/seasons.js'
+export const MAX=10,VERSION=3,ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export function makeCode(rand=n=>crypto.getRandomValues(new Uint8Array(n))){let o='';while(o.length<6)for(const b of rand(12))if(b<ABC.length*8&&o.length<6)o+=ABC[b%ABC.length];return o}
 export const cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)
 export const validCode=s=>s.length===6&&[...s].every(c=>ABC.includes(c))
@@ -19,7 +19,7 @@ export const defaults=()=>({name:'Private room',track:'araku',rev:false,mode:'ra
 export function cleanSettings(raw,was=defaults()){
   const d={...was},r=raw&&typeof raw==='object'?raw:{},t=trackById(r.track);if('name' in r)d.name=cleanName(r.name).slice(0,16);if(t&&t.id!=='real'&&!t.real)d.track=t.id;const def=trackById(d.track),two=def.type==='road'
   if(typeof r.rev==='boolean')d.rev=r.rev;d.rev=d.rev&&two;if(['race','free'].includes(r.mode))d.mode=r.mode
-  const l=num(r.laps,1,20);if(l!==null)d.laps=Math.round(l);if(seasons.some(s=>s.id===r.season))d.season=r.season;if(['','6.6','12.5','17.7','23'].includes(r.clock))d.clock=r.clock
+  const l=num(r.laps,1,20);if(l!==null)d.laps=Math.round(l);if(seasons.some(s=>s.id===r.season))d.season=r.season;d.season=seasonFor(def,d.season);if(['','6.6','12.5','17.7','23'].includes(r.clock))d.clock=r.clock
   if(['any',...new Set(vehicles.map(v=>v.cls))].includes(r.cls))d.cls=r.cls;const m=num(r.max,2,MAX);if(m!==null)d.max=Math.round(m);for(const k of ['contact','locked'])if(typeof r[k]==='boolean')d[k]=r[k]
   return d
 }

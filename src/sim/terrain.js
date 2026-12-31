@@ -1,5 +1,6 @@
 import {rng,seedOf,clamp,mix,smooth,place,nearestDistance} from './track.js'
 import {themes} from './themes.js'
+import {scenery,foot} from './scenery.js'
 const {sin,cos,PI,abs,max,min,floor,hypot}=Math
 export function noise2(seed){const R=rng(seed),p=Array.from({length:4096},R),h=(x,y)=>p[((x*73856093)^(y*19349663))&4095]
   return (x,y)=>{const i=floor(x),j=floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return mix(mix(h(i,j),h(i+1,j),a),mix(h(i,j+1),h(i+1,j+1),a),b)}}
@@ -34,7 +35,7 @@ export class Terrain{
     this.falls=this.pickFalls();if(this.falls.length)for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*cell,z=z0+j*cell,q=j*nx+i,d=near[q];let y=h[q];if(!this.falls.some(f=>hypot(x-f.x,z-f.z)<175))continue;
       for(const f of this.falls){const a=(x-f.x)*f.dx+(z-f.z)*f.dz,b=(x-f.x)*-f.dz+(z-f.z)*f.dx,B=abs(b)+26*(this.n(x*.045,z*.045)-.5),w=smooth(-30,-10,a)*(1-smooth(30,150,a+14*(B/40)**2))*(1-smooth(16,84,B))*smooth(t.half+t.run+5,t.half+t.run+16,d);if(w<=0)continue;y=mix(y,max(y*(a>7?1:0)+(a>7?0:-1e4),f.y+f.h*smooth(-1,7,a)*(1-.55*smooth(8,70,B))*(1-.35*smooth(20,120,a))+5*(this.n(x*.06+9,z*.06)-.5)*smooth(9,24,B)),w);if(hypot(a+7,b)<9)y=min(y,f.y-.9)}
       h[q]=y}
-    this.clearRoad();this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.collide();this.spots=roam?this.discover():[];this.rails();this.outcrops();this.canopy()
+    this.clearRoad();this.trees=[];this.buildings=[];this.grid=new Map();this.plant(detail);this.grove();if(th.build)this.build(detail);this.decor=scenery(this);this.dressTrees();this.collide();this.spots=roam?this.discover():[];this.rails();this.outcrops();this.canopy()
   }
   // Height of the land exactly as it is drawn: each cell is two triangles.
   height(x,z){const u=clamp((x-this.x0)/this.cell,0,this.nx-1.001),v=clamp((z-this.z0)/this.cell,0,this.nz-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,h=this.h,q=j*this.nx+i,A=h[q+1],B=h[q+this.nx];if(a+b<=1)return h[q]+(A-h[q])*a+(B-h[q])*b;const C=h[q+this.nx+1];return C+(B-C)*(1-a)+(A-C)*(1-b)}
@@ -67,6 +68,8 @@ export class Terrain{
       if(this.falls.some(f=>hypot(p.x-f.x,p.z-f.z)<20)||this.trees.some(a=>abs(a.x-p.x)<2.6&&abs(a.z-p.z)<2.6))continue;const y=this.height(p.x,p.z);if(th.water&&y<this.lo-3.5)continue
       this.trees.push({x:p.x,y:y-.15,z:p.z,s:.95+r[0]*.6,a:r[1]*6.28,c:r[2],kind:th.mixTree&&r[3]<.45?th.mixTree:th.tree})}
   }
+  // Clear trees from every building's plot, and make its walls solid.
+  dressTrees(){const big=this.decor.filter(e=>e.F>.5);if(big.length)this.trees=this.trees.filter(a=>!big.some(e=>abs(a.x-e.x)<e.F+2.5&&abs(a.z-e.z)<e.F+2.5));for(const e of this.decor)if(foot[e.k]&&!e.hill){const [w,l]=foot[e.k];this.put(e.x,e.z,hypot(w,l)/2,{x:e.x,z:e.z,w:l,l:w,yaw:e.yaw})}}
   // Free roam: solid barriers where the land falls away beside the road.
   rails(){
     const t=this.t,W=t.half+.72;this.rail=[new Uint8Array(t.n),new Uint8Array(t.n)];if(!this.roam||t.def.type!=='road'||t.def.barrier==='none'||this.dem)return
@@ -81,7 +84,7 @@ export class Terrain{
     const t=this.t,th=this.th,o=this.crags=[];if(!(th.stone>.3)||this.dem||!th.bank||t.def.type!=='road')return;const R=rng(seedOf(t.id)+606),W=t.half+t.run+.55
     for(const side of [1,-1])for(let s=20;s<t.len-20;s+=1.6+R()*.6){
       const a=place(t,s,side*(W+2.5)),y0=t.y[a.i],up=this.height(...(b=>[b.x,b.z])(place(t,s,side*(W+19))))-y0,m=this.n(s*.0125+side*20,6.1)*.7+this.n(s*.047+side*9,1.7)*.3,k=smooth(.44,.62,m+.05*th.stone)*smooth(2.2,5.5,up);if(k<.12)continue
-      if(this.spots.some(q=>hypot(a.x-q.x,a.z-q.z)<16)||this.falls.some(f=>hypot(a.x-f.x,a.z-f.z)<26))continue
+      if(this.decor.some(e=>e.F>.3&&abs(a.x-e.x)<e.F+5&&abs(a.z-e.z)<e.F+5)||this.spots.some(q=>hypot(a.x-q.x,a.z-q.z)<16)||this.falls.some(f=>hypot(a.x-f.x,a.z-f.z)<26))continue
       const top=min(up*1.12,1.2+k*6.2*(.75+.5*this.n(s*.09,side*4)));let y=-.35,q=0;while(y<top&&q<7){const z=(1.7+R()*1.5)*(1-.04*q)*(.72+.28*k),sy=z*(.62+R()*.3),n=W+z*.46+q*(.7+R()*.45)+R()*.4+(q?0:.05),p=place(t,s+(R()-.5)*.9,side*n);if(nearestDistance(t,p.x,p.z)[0]>=t.half+t.run+z*.42+.1)o.push({x:p.x,y:y0+y+sy*.42,z:p.z,s:z,h:sy,a:p.yaw+PI/2+(R()-.5)*.7,t:R(),k:floor(R()*5),i:p.i,low:q===0});y+=sy*.62;q++}}
     for(const c of o)if(c.low)this.put(c.x,c.z,c.s*.44,{x:c.x,z:c.z,r:c.s*.44})
   }
